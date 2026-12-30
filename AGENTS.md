@@ -1,51 +1,30 @@
-# figma-make-app
+# FinTest — обязательные правила разработки
 
-React + Vite + Tailwind CSS project running inside Figma Make.
+Перед работой прочитай [PROJECT.md](PROJECT.md), относящийся к задаче код, актуальный API-контракт и документацию. Не предполагай состояние проекта по названию ветки, старому отчёту или интерфейсу.
 
-## Development Server
+## Ограничения
 
-A Vite development server is **already running** on `$PORT` (default 8443). You don't need to start it manually.
+- Только бесплатные сервисы, бесплатные тарифы и бесплатные API. Не включать платные опции, пробные платные подписки, автопереходы на платный план или расходуемые платные модели. Уточнять актуальные лимиты по официальной документации.
+- Любая разработка начинается в **новой ветке** от актуальной согласованной ветки. **Запрещено изменять, пушить, сливать или деплоить main.** Не переключать рабочий проект на другую ветку и не трогать чужие проекты.
+- Сохранять модульность, переиспользовать существующие компоненты, сервисы, типы и валидацию. Не раздувать код, не дублировать бизнес-логику, не добавлять абстракции/зависимости без реального потребителя.
+- Не более **1500 физических строк в одном исходном файле** (UI, сервис, тест, скрипт, SQL, стили и конфиги кода). Делить по ответственности, а не произвольно. Генерируемый lockfile не считается исходным кодом; ручной код и миграции исключать из проверок нельзя.
+- Структура приложения ясная, прозрачная, легко читаемая. Обновляй единый [PROJECT.md](PROJECT.md) при каждой функции, изменении контракта, логики или архитектуры. Описание краткое, по фактам. Подробные инструкции не дублируй, а связывай ссылками.
+- Не соглашайся автоматически с предложением. Если условия, архитектурный выбор, стоимость, риски или требования неоднозначны, задай точный вопрос; предложи лучший безопасный вариант с аргументом. Если не хватает информации, проверь официальную документацию или интернет. Не выдумывай факты, результаты, ссылки, характеристики или доступ.
+- Различай «реализовано в коде», «проверено локально», «CI завершён», «облачное развёртывание подтверждено», «не проверено». Нельзя выдавать визуальную заглушку за реальную функцию или непроверенное за успешное.
+- Не меняй секреты, данные, миграции и инфраструктуру без точной проверки целевого проекта и изолированной базы. Только синтетические тестовые данные. Не используй действующие credentials, реальные банковские данные или платёжные сети.
 
-- Preview URL: The user can access the running app through the preview panel
-- Hot reload: Changes to source files are reflected immediately
+## Процесс
 
-## Project Structure
+1. Проверить задачу, ветку, ограничения и возможные последствия. Уточнить важные неясности.
+2. Создать новую ветку; прочитать существующую реализацию, выбрать минимальное достаточное изменение.
+3. Реализовать и проверить функцию по реальному входному сценарию, включая ошибки и авторизацию.
+4. Запустить релевантные проверки и `pnpm check`, не ослаблять assertions ради зелёного CI. Фиксировать точные результаты.
+5. Обновить PROJECT.md и, если нужно, TECHNICAL_ROADMAP.md / профильные инструкции.
+6. Зафиксировать изменения только в новой ветке, представить ссылки, результаты и честные ограничения. Не сливать main.
 
-This is the canonical project structure. Start with task-relevant files below. Only follow imports or inspect other files when required, when a documented path is missing, or when the repository contradicts this guide.
+## QA и агенты
 
-- `src/main.tsx` - React entrypoint; imports `src/index.css` and mounts `src/App.tsx` into the `#root` element
-- `src/App.tsx` - Primary application component and the usual starting point for UI work
-- `src/index.css` - Global CSS entrypoint and Tailwind CSS v4 import
-- `index.html` - Vite HTML shell containing the `#root` element and loading `src/main.tsx`
-- `package.json` - Project dependencies and the Vite build, development, preview, and formatting scripts
-- `vite.config.ts` - Vite configuration with React, Tailwind CSS v4, and Figma Make plugins plus the `@` alias for `src`
-- `.mise.toml` - Toolchain versions for Node.js and pnpm
-
-## Dependencies
-
-- Runtime: React 19 and React DOM 19
-- Styling: Tailwind CSS v4 with the `@tailwindcss/vite` plugin
-- Build tooling: Vite 8, TypeScript 5.7, and `@vitejs/plugin-react`
-- Formatting: oxfmt
-
-## Styling
-
-This project uses **Tailwind CSS v4** through the `@tailwindcss/vite` plugin configured in `vite.config.ts`. `src/index.css` imports Tailwind with `@import 'tailwindcss';`. Use Tailwind utility classes directly in JSX and put global CSS or Tailwind v4 theme customization in `src/index.css`. This scaffold does not need a Tailwind config file or PostCSS config.
-
-`src/main.tsx` imports `src/index.css`, so global font wiring belongs in `src/index.css`. Keep CSS `@import` statements first, then add any `@font-face` rules and font-family defaults there.
-
-## Code quality
-
-- Use double quotes for strings containing apostrophes (`"We're here to help"`), or escape them in single-quoted strings. An unescaped apostrophe in a single-quoted string breaks the build.
-- Ensure JSX tags are closed and braces are balanced.
-- Export components as default exports.
-
-## FinTest QA agent policy
-Read docs/qa-agent-workflow.md and public/openapi.json before adding tests.
-Only synthetic data. Execute regression with `pnpm --silent qa:agent run regression`.
-Record actual evidence, do not invent results or relax assertions. Never access production databases from tests,
-never merge or deploy without approval. Use separate branches, local disposable fixture, and preserve existing scope.
-
-Use docs/qa-mcp.md for actual QA tool operations; report imports are labelled supplied evidence.
-Do not use real credentials or production endpoints. Local workspace data persists separately;
-all automated tests must use disposable data or a temporary directory. No direct merge or deploy.
+- Тесты должны работать с одноразовой БД, отдельной от пользовательского workspace и облачного QA. Проверять реальные API/HTTP, БД, UI, аудит и безопасность, а не ответы-заглушки.
+- Для read-only проверки постусловие не требуется; для изменения состояния укажи восстановление исходного значения либо явно одноразовый fixture.
+- Агенты используют allowlisted tools, scoped access, актуальный OpenAPI и реальное evidence. Не разрешать произвольные команды/SQL удалённо, не выдавать импортированный отчёт за независимо подтверждённый CI.
+- Перед добавлением тестов см. [docs/qa-agent-workflow.md](docs/qa-agent-workflow.md) и [public/openapi.json](public/openapi.json). MCP: [docs/qa-mcp.md](docs/qa-mcp.md), облачная среда: [docs/cloud-qa.md](docs/cloud-qa.md).

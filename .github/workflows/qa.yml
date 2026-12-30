@@ -19,6 +19,7 @@ jobs:
           node-version: "22"
       - run: corepack enable
       - run: pnpm install --frozen-lockfile --ignore-scripts
+      - run: pnpm test:standards
       - run: pnpm build
       - name: Run agent-readable regression
         run: node scripts/qa-agent.mjs run regression > qa-report.json

@@ -11,7 +11,7 @@
     "format": "oxfmt",
     "format:check": "oxfmt --check src api server *.ts *.js *.json",
     "typecheck": "tsc --noEmit",
-    "check": "pnpm typecheck && pnpm format:check && pnpm lint",
+    "check": "pnpm check:size && pnpm typecheck && pnpm format:check && pnpm lint",
     "lint": "eslint .",
     "db:migrate": "node database/scripts/migrate.mjs",
     "db:verify": "node database/scripts/verify-schema.mjs",
@@ -25,7 +25,9 @@
     "test:persistence": "node --experimental-transform-types --test tests/local-workspace.test.mjs",
     "db:qa:bootstrap": "node --experimental-transform-types scripts/qa-bootstrap.mjs",
     "qa:invite": "node --experimental-transform-types scripts/qa-invite.mjs",
-    "test:remote": "node --experimental-transform-types --test tests/remote-qa.test.mjs"
+    "test:remote": "node --experimental-transform-types --test tests/remote-qa.test.mjs",
+    "check:size": "node scripts/check-code-size.mjs",
+    "test:standards": "node --test tests/code-size.test.mjs"
   },
   "dependencies": {
     "@neondatabase/serverless": "1.1.0",

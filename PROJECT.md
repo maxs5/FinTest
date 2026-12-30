@@ -1,0 +1,60 @@
+# FinTest — единое описание проекта
+
+## Цель
+Бесплатный закрытый тренажёр цифрового банка и работы QA-команды для владельца и небольшой группы учеников/коллег. Синтетические данные, без реальных денег. Основная задача — практика ручного тестирования, API, SQL, UI, логов, безопасности, CI/CD, автотестов и AI-агентов.
+
+## Как устроена система
+Модульный монолит: React 19 + TypeScript + Vite + Tailwind → REST/MCP → сервисы Node.js/TypeScript → PostgreSQL (локально PGlite, облако — отдельная Neon QA DB). GitHub хранит код, Vercel выполняет сборку и размещает QA-стенд. Не использовать платные тарифы или API.
+
+| Модуль | Функции и ключевая логика |
+|---|---|
+| Авторизация и счета | Синтетический .test learner, session cookie, отдельный EUR-счёт и получатель, ограничение доступа к чужим ресурсам. В hosted QA — одноразовое приглашение, привязанное к email. |
+| Переводы | Проверка суммы и доступного баланса, атомарные дебет/кредит и две записи ledger, повтор по idempotency key без второго списания. |
+| Карты и платежи | Виртуальная карта, freeze/unfreeze, UTC-дневной лимит, атомарное списание, repeat/conflict, сверка с ledger и audit. |
+| Обмен валют | Учебный фиксированный EUR→USD, комиссия 1%, точные SQL-расчёты, два счета и две проводки, обработка повторов. |
+| API и логи | Реальные HTTP запросы, статусы, тело, время, X-Request-ID; OpenAPI для Postman/Swagger; scoped журнал аудита и транзакций. |
+| Инцидент | Однократная потеря ответа после коммита платежа (503) в **локальном** стенде: анализ записи и повтор ключа. Hosted инъекция выключена. |
+| QA Workspace | Требование → ТК → план релиза/прогон → результат → баг → ретест. Баг VERIFIED только после FIXED и более позднего PASSED по тому же ТК. Сведения привязаны к learner; публичной доски и ролей наставника пока нет. |
+| Автотесты и агенты | Реальные API/SQL, Playwright, MCP, persistence, OAuth checks; JSON evidence с фактическими результатами, импорт и связь по точному имени автотеста. Локальные MCP tools запускают одноразовые suites. Remote MCP в коде поддерживает OAuth 2.1 (authorization code/PKCE), consent, scopes read/write, отзыв/ротацию; облачное подключение ещё не подтверждено. |
+
+## Структура
+- `src/App.tsx`, `src/components/` — оболочка, навигация, переиспользуемые UI-компоненты.
+- `src/features/lab/` — живые банковские страницы, API клиент, QA Workspace и Agent QA. Старые `src/pages/Banking.tsx`, `Quality.tsx`, `Dashboard.tsx` — наследие исходного макета, не считать источником данных или активной логикой.
+- `api/gateway.ts`, `vercel.json` — один gateway для банковских REST и OAuth/MCP путей, отдельные health endpoints.
+- `server/lab-service.ts`, `payment-service.ts`, `qa-service.ts` — бизнес-логика; `http.ts` — HTTP валидация и маршрутизация; `database.ts`, `qa-config.ts` — проверка целевой QA БД; `oauth-provider.ts`, `remote-gateway.ts` — OAuth и удалённые MCP tools.
+- `database/migrations/` — SQL 0001–0006; применённые checksum не изменяем.
+- `scripts/` — локальный стенд, миграции, QA runner, MCP stdio, выдача приглашений.
+- `tests/` — фактические проверки; `public/openapi.json` — контракт API; `.github/workflows/qa.yml` — CI; `docs/` — подробные инструкции.
+
+## Окружения и безопасность
+- LOCAL persistent: `pnpm lab:workspace` — сохраняет только учебную PGlite БД локально, порт 4173.
+- LOCAL disposable: `pnpm lab:local` — одноразовое окружение, автотесты используют независимые fixtures (Playwright порт 4174).
+- QA cloud: [fin-test-qa](https://vercel.com/test11-ce81/fin-test-qa) (создан, отслеживает `feat/fin-test-remote-mcp-qa`); отдельная пустая Neon БД, bootstrap с проверкой host/db и UUID instance, разрешённые OAuth redirect. **Neon ещё не подключена; запуск/удалённый MCP не подтверждены.**
+- Старый [fin-test](https://vercel.com/test11-ce81/fin-test) связан с main; не менять. STAGE/PROD-SIM для новой архитектуры не настроены.
+- `FINTEST_ENABLE_REMOTE_MCP` выключен до верификации QA. Legacy `db:migrate` отключён; только явный guarded QA bootstrap, не использовать production DATABASE_URL. Не хранить секреты в Git.
+
+## Запуск и проверки
+Требования: Node 22+, pnpm 10.34.3.
+
+```sh
+pnpm install --frozen-lockfile --ignore-scripts
+pnpm build
+pnpm lab:workspace
+pnpm --silent qa:agent list
+pnpm --silent qa:agent run regression
+pnpm test:mcp
+pnpm test:persistence
+pnpm test:remote
+pnpm exec playwright install chromium
+pnpm --silent qa:agent run browser
+```
+
+`pnpm check` выполняет лимит 1500 строк, typecheck, formatting, lint. `pnpm qa:mcp` — локальное подключение совместимого AI-клиента. Отчёты автоматизации публикуются в CI, импортированные отчёты помечаются как предоставленные evidence. Автономная оркестрация моделей и облачный runner ещё не реализованы.
+
+## Проверенный статус
+На исходном коммите этапа 4 `7696a07` реально пройдены локально 36 тестов: 26 API/SQL, 2 Playwright, 2 MCP, 1 persistence, 5 remote OAuth. Сборка локально и Vercel Preview этапа 4 успешны; GitHub Actions при последней проверке ещё queued. Это не подтверждение live QA. Новую функциональность проверять повторно на соответствующем коммите; не переносить результаты на непроверенную ветку.
+
+## Правила обновления
+[AGENTS.md](AGENTS.md) обязательно для каждого изменения; новая ветка, без main, платных услуг, дублей и исходников >1500 строк. Этот файл — единый актуальный обзор: при новой фиче добавить/обновить строку модуля, структуру, поведение и проверенный статус. [TECHNICAL_ROADMAP.md](TECHNICAL_ROADMAP.md) содержит только приоритеты и этапы, не дублируя систему.
+
+Подробности: [рабочий процесс агента](docs/qa-agent-workflow.md) · [локальный MCP](docs/qa-mcp.md) · [облачный QA](docs/cloud-qa.md) · [API](public/openapi.json).
