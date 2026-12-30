@@ -29,7 +29,7 @@
 ## Окружения и безопасность
 - LOCAL persistent: `pnpm lab:workspace` — сохраняет только учебную PGlite БД локально, порт 4173.
 - LOCAL disposable: `pnpm lab:local` — одноразовое окружение, автотесты используют независимые fixtures (Playwright порт 4174).
-- QA cloud: [fin-test-qa](https://vercel.com/test11-ce81/fin-test-qa) (создан; отдельная Neon Free БД `fintest-qa-db` подключена только к Production **нового** QA-проекта с префиксом `FINTEST_QA`; `neondb` до bootstrap была пустой. 6 миграций применены, 27 таблиц, 6 SHA-256 совпали и идентификатор QA подтверждён SQL-запросом. Параметры окружения сохранены. Live API и удалённый MCP пока не подтверждены.
+- QA cloud: [fin-test-qa](https://vercel.com/test11-ce81/fin-test-qa) (создан; отдельная Neon Free БД `fintest-qa-db` подключена только к Production **нового** QA-проекта с префиксом `FINTEST_QA`; `neondb` до bootstrap была пустой. 6 миграций применены, 27 таблиц, 6 SHA-256 совпали и идентификатор QA подтверждён SQL-запросом. Параметры окружения сохранены. Vercel deployment 93017c1 готов; /api/health — 200, банковский gateway и db-health — 500 (runtime ERR_MODULE_NOT_FOUND из-за .ts-суффиксов в скомпилированном JS). Исправление: TypeScript rewriteRelativeImportExtensions и проверка загрузки эмитированных JS-модулей в build. Повторную live проверку выполняем после deployment. Удалённый MCP выключен.
 - Старый [fin-test](https://vercel.com/test11-ce81/fin-test) связан с main; не менять. STAGE/PROD-SIM для новой архитектуры не настроены.
 - `FINTEST_ENABLE_REMOTE_MCP` выключен до верификации QA. Legacy `db:migrate` отключён; только явный guarded QA bootstrap, не использовать production DATABASE_URL. Не хранить секреты в Git.
 

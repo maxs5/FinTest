@@ -6,7 +6,7 @@
   "packageManager": "pnpm@10.34.3",
   "scripts": {
     "dev": "vite",
-    "build": "pnpm check && vite build",
+    "build": "pnpm check && pnpm test:runtime && vite build",
     "preview": "vite preview",
     "format": "oxfmt",
     "format:check": "oxfmt --check src api server *.ts *.js *.json",
@@ -28,7 +28,8 @@
     "qa:invite": "node --experimental-transform-types scripts/qa-invite.mjs",
     "test:remote": "node --experimental-transform-types --test tests/remote-qa.test.mjs",
     "check:size": "node scripts/check-code-size.mjs",
-    "test:standards": "node --test tests/code-size.test.mjs"
+    "test:standards": "node --test tests/code-size.test.mjs",
+    "test:runtime": "node --test tests/emitted-runtime.test.mjs"
   },
   "dependencies": {
     "@neondatabase/serverless": "1.1.0",
