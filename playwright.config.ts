@@ -1,4 +1,9 @@
 import { defineConfig } from "@playwright/test"
+import { createHash, randomBytes } from "node:crypto"
+
+const ownerCode =
+  process.env.FINTEST_E2E_OWNER_CODE ?? randomBytes(32).toString("hex")
+process.env.FINTEST_E2E_OWNER_CODE = ownerCode
 
 export default defineConfig({
   testDir: "./tests/e2e",
@@ -20,10 +25,16 @@ export default defineConfig({
     screenshot: "only-on-failure",
   },
   webServer: {
-    command: "node --experimental-transform-types scripts/serve-lab.mjs",
+    command:
+      "node --experimental-transform-types scripts/serve-lab.mjs --e2e-team",
     url: "http://127.0.0.1:4174/api/health",
     reuseExistingServer: false,
     timeout: 60_000,
-    env: { LAB_PORT: "4174" },
+    env: {
+      LAB_PORT: "4174",
+      FINTEST_E2E_OWNER_INVITE_HASH: createHash("sha256")
+        .update(ownerCode)
+        .digest("hex"),
+    },
   },
 })

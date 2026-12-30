@@ -76,15 +76,20 @@ export function createLabService(db: Database) {
     if (!name) fail(400, "NAME_REQUIRED")
     try {
       return await db.transaction(async (tx) => {
-        if (requireInvite) {
+        let accessRole = "LEARNER"
+        if (
+          requireInvite ||
+          (typeof body.inviteCode === "string" && body.inviteCode.trim())
+        ) {
           const code =
             typeof body.inviteCode === "string" ? body.inviteCode : ""
           if (!/^[0-9a-f]{64}$/.test(code)) fail(403, "INVITATION_REQUIRED")
-          const invited = await tx.query(
-            "UPDATE qa_invites SET consumed_at=NOW() WHERE code_hash=$1 AND email=$2 AND consumed_at IS NULL AND expires_at>NOW() RETURNING email",
+          const invited = await tx.query<{ role: string }>(
+            "UPDATE qa_invites SET consumed_at=NOW() WHERE code_hash=$1 AND email=$2 AND consumed_at IS NULL AND revoked_at IS NULL AND expires_at>NOW() RETURNING role",
             [hashToken(code), email],
           )
           if (!invited.rows.length) fail(403, "INVITATION_REQUIRED")
+          accessRole = invited.rows[0].role
         }
         const digest = passwordHash(password)
         const userId = randomUUID()
@@ -102,9 +107,15 @@ export function createLabService(db: Database) {
           ],
         )
         await seedBankWorkspace(tx, userId, recipientId)
+        if (accessRole !== "LEARNER") {
+          await tx.query(
+            "INSERT INTO qa_team_roles(user_id,role) VALUES($1,$2)",
+            [userId, accessRole],
+          )
+        }
         return {
           token: await makeSession(tx, userId),
-          user: { id: userId, name, email },
+          user: { id: userId, name, email, role: accessRole },
         }
       })
     } catch (error) {
@@ -133,8 +144,9 @@ export function createLabService(db: Database) {
       first_name: string
       email: string
       password_hash: string
+      role: string
     }>(
-      "SELECT id,first_name,email,password_hash FROM users WHERE lower(email)=$1 AND status='ACTIVE' AND EXISTS(SELECT 1 FROM lab_recipients WHERE user_id=users.id)",
+      "SELECT u.id,u.first_name,u.email,u.password_hash,COALESCE(q.role,'LEARNER') AS role FROM users u LEFT JOIN qa_team_roles q ON q.user_id=u.id WHERE lower(u.email)=$1 AND u.status='ACTIVE' AND EXISTS(SELECT 1 FROM lab_recipients WHERE user_id=u.id)",
       [email],
     )
     const user = result.rows[0]
@@ -144,7 +156,12 @@ export function createLabService(db: Database) {
       await db.query("DELETE FROM qa_auth_attempts WHERE email_hash=$1", [
         hashToken(email),
       ])
-    return { id: user.id, name: user.first_name, email: user.email }
+    return {
+      id: user.id,
+      name: user.first_name,
+      email: user.email,
+      role: user.role,
+    }
   }
   async function login(body: Row, rateLimit = false) {
     const user = await authenticate(body, rateLimit)
@@ -157,8 +174,9 @@ export function createLabService(db: Database) {
       id: string
       name: string
       email: string
+      role: string
     }>(
-      "SELECT u.id,u.first_name AS name,u.email FROM lab_sessions s JOIN users u ON u.id=s.user_id WHERE s.token_hash=$1 AND s.expires_at>NOW() AND u.status='ACTIVE'",
+      "SELECT u.id,u.first_name AS name,u.email,COALESCE(q.role,'LEARNER') AS role FROM lab_sessions s JOIN users u ON u.id=s.user_id LEFT JOIN qa_team_roles q ON q.user_id=u.id WHERE s.token_hash=$1 AND s.expires_at>NOW() AND u.status='ACTIVE'",
       [hashToken(token)],
     )
     if (!rows[0]) fail(401, "UNAUTHENTICATED")

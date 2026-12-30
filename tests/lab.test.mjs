@@ -9,13 +9,13 @@ import { makeHandler } from "../server/http.ts"
 let pg, server, base
 let alice, bob, aliceAccount, aliceRecipient, bobAccount
 const endpoints = new Map()
-const migrationNames = ["0001_create_schema_migrations", "0002_create_fintech_schema", "0003_create_lab_sessions","0004_create_payment_exchange_lab","0005_create_qa_workspace","0006_create_qa_access_oauth"]
+const migrationNames = ["0001_create_schema_migrations", "0002_create_fintech_schema", "0003_create_lab_sessions","0004_create_payment_exchange_lab","0005_create_qa_workspace","0006_create_qa_access_oauth","0007_create_qa_team"]
 before(async () => {
   pg = new PGlite({ extensions: { pgcrypto } })
   await pg.waitReady
   for (const name of migrationNames) await pg.exec(await readFile(new URL("../database/migrations/"+name+".sql", import.meta.url),"utf8"))
   const db = {query:(sql,params)=>pg.query(sql,params),transaction:(fn)=>pg.transaction(tx=>fn(tx))}
-  for (const name of ["auth","accounts","transactions","transfers","logs","cards","payments","exchange","scenarios","qa","reset"]) endpoints.set("/api/"+name,makeHandler(name,db,false,true))
+  for (const name of ["auth","accounts","transactions","transfers","logs","cards","payments","exchange","scenarios","qa","reset","team","mentor"]) endpoints.set("/api/"+name,makeHandler(name,db,false,true))
   server = createServer((req,res)=>{
     const handler=endpoints.get(new URL(req.url,"http://localhost").pathname)
     if(!handler){res.statusCode=404;return res.end()}
@@ -34,9 +34,9 @@ async function request(path,{method="GET",cookie,body,headers={}}={}){
 }
 const signup=(name)=>request("/api/auth",{method:"POST",body:{action:"register",email:name+"@example.test",password:"FakePassword123",name}})
 const transfer=(cookie,overrides={})=>request("/api/transfers",{method:"POST",cookie,body:{sourceAccountId:aliceAccount.id,destinationAccountId:aliceRecipient.id,amount:"125.05",idempotencyKey:"first-transfer",description:"QA practice",...overrides}})
-test("the six migrations create actual domain and session tables",async()=>{
+test("the seven migrations create actual domain, session and team tables",async()=>{
   const {rows}=await pg.query("SELECT table_name FROM information_schema.tables WHERE table_schema='public'")
-  assert.equal(rows.length,27)
+  assert.equal(rows.length,30)
 })
 test("private signup, password hashing, cookie, and duplicate rejection",async()=>{
   const bad=await request("/api/auth",{method:"POST",body:{action:"register",email:"real@example.com",password:"FakePassword123",name:"Fake"}})
@@ -373,4 +373,88 @@ test("RESET-04: corrupted recipient mapping cannot delete another learner's acco
   try{assert.equal((await reset(qaUser.cookie,{idempotencyKey:"bad-recipient"})).status,409);assert.deepEqual((await request("/api/accounts",{cookie:bob.cookie})).body.data,other)}
   finally{await pg.query("UPDATE lab_recipients SET account_id=$2 WHERE user_id=$1",[qaUser.body.data.id,own.recipients[0].id])}
   assert.deepEqual((await request("/api/accounts",{cookie:qaUser.cookie})).body.data,own)
+})
+
+let teamOwner, mentorUser, invitedLearner, secondLearner, assignedCase, mentorComment
+const team=(cookie,action,input={})=>post("/api/team",cookie,{action,...input})
+const review=(cookie,action,input={})=>post("/api/mentor",cookie,{action,...input})
+async function registerInvite(email,code){
+  return request("/api/auth",{method:"POST",body:{action:"register",email,password:"SyntheticTeamPassword123",name:email.split("@")[0],inviteCode:code}})
+}
+test("TEAM-01: administrator explicitly bootstrapped; ordinary signup cannot elevate; no sensitive metadata",async()=>{
+  const {createHash,randomBytes}=await import("node:crypto")
+  const code=randomBytes(32).toString("hex")
+  await pg.query("INSERT INTO qa_invites(code_hash,email,role,expires_at) VALUES($1,'owner@example.test','ADMIN',NOW()+INTERVAL '1 hour')",[createHash("sha256").update(code).digest("hex")])
+  teamOwner=await registerInvite("owner@example.test",code)
+  assert.equal(teamOwner.status,201);assert.equal(teamOwner.body.data.role,"ADMIN")
+  const spoof=await request("/api/auth",{method:"POST",body:{action:"register",email:"spoof@example.test",password:"SyntheticTeamPassword123",name:"Spoof",role:"ADMIN"}})
+  assert.equal(spoof.status,201);assert.equal(spoof.body.data.role,"LEARNER")
+  assert.equal((await request("/api/team",{cookie:spoof.cookie})).status,403)
+  assert.equal((await team(spoof.cookie,"invite.create",{email:"x@example.test",role:"LEARNER"})).status,403)
+  assert.equal((await team(teamOwner.cookie,"invite.create",{email:"x@example.test",role:"ADMIN"})).status,400)
+  assert.equal((await team(teamOwner.cookie,"member.status",{id:teamOwner.body.data.id,status:"BLOCKED"})).status,403)
+  const overview=await request("/api/team",{cookie:teamOwner.cookie});assert.equal(overview.status,200)
+  assert.ok(overview.body.data.members.some(x=>x.role==="ADMIN"))
+  assert.ok(!JSON.stringify(overview.body).includes("password_hash")&&!JSON.stringify(overview.body).includes("code_hash")&&!JSON.stringify(overview.body).includes(code))
+})
+test("TEAM-02: one-time role-bound invitations, revoke and wrong email rejected",async()=>{
+  const issue=(email,role)=>team(teamOwner.cookie,"invite.create",{email,role})
+  const issued=await issue("mentor@example.test","MENTOR");assert.equal(issued.status,200);assert.equal(issued.body.data.role,"MENTOR")
+  const c=issued.body.data.code;assert.match(c,/^[a-f0-9]{64}$/)
+  assert.equal((await registerInvite("wrong@example.test",c)).status,403)
+  mentorUser=await registerInvite("mentor@example.test",c);assert.equal(mentorUser.status,201);assert.equal(mentorUser.body.data.role,"MENTOR")
+  assert.equal((await registerInvite("mentor@example.test",c)).status,403)
+  const learner=await issue("assigned@example.test","LEARNER");invitedLearner=await registerInvite("assigned@example.test",learner.body.data.code)
+  const other=await issue("unassigned@example.test","LEARNER");secondLearner=await registerInvite("unassigned@example.test",other.body.data.code)
+  assert.equal(invitedLearner.status,201);assert.equal(secondLearner.status,201)
+  const revoke=await issue("revoked@example.test","LEARNER")
+  assert.equal((await team(teamOwner.cookie,"invite.revoke",{id:revoke.body.data.id})).status,200)
+  assert.equal((await registerInvite("revoked@example.test",revoke.body.data.code)).status,403)
+  assert.equal((await request("/api/team",{cookie:mentorUser.cookie})).status,403)
+  const v=await request("/api/team",{cookie:teamOwner.cookie});assert.ok(!JSON.stringify(v.body).includes(c));assert.ok(v.body.data.invites.some(x=>x.revoked_at))
+})
+test("MENTOR-01: mentor assigned only and cannot mutate student records",async()=>{
+  const m=mentorUser.body.data.id,l=invitedLearner.body.data.id,b=secondLearner.body.data.id
+  assert.equal((await review(mentorUser.cookie,"workspace.read",{learnerId:l})).status,404)
+  assert.equal((await review(teamOwner.cookie,"workspace.read",{learnerId:l})).status,403)
+  assert.equal((await team(teamOwner.cookie,"mentor.assign",{mentorId:l,learnerId:m})).status,400)
+  assert.equal((await team(teamOwner.cookie,"mentor.assign",{mentorId:m,learnerId:l})).status,200)
+  const own=(await request("/api/mentor",{cookie:mentorUser.cookie})).body.data
+  assert.deepEqual(own.learners.map(x=>x.id),[l])
+  const req=await qa("requirement.create",{title:"Assigned requirement",specification:"Mentor can read"},invitedLearner.cookie)
+  assignedCase=(await qa("case.create",{requirementId:req.body.data.id,title:"Assigned test",steps:"Run test",expected:"PASS",priority:"HIGH"},invitedLearner.cookie)).body.data
+  const otherReq=await qa("requirement.create",{title:"Private other requirement",specification:"Confidential"},secondLearner.cookie)
+  const visible=await review(mentorUser.cookie,"workspace.read",{learnerId:l})
+  assert.equal(visible.status,200);assert.equal(visible.body.data.workspace.cases[0].id,assignedCase.id)
+  assert.ok(!JSON.stringify(visible.body).includes("Private other requirement"))
+  assert.equal((await review(mentorUser.cookie,"workspace.read",{learnerId:b})).status,404)
+  assert.equal((await qa("requirement.status",{id:req.body.data.id,status:"READY"},mentorUser.cookie)).status,404)
+  assert.equal((await review(mentorUser.cookie,"comment.create",{learnerId:l,targetType:"requirement",targetId:otherReq.body.data.id,body:"Foreign"})).status,404)
+  assert.equal((await review(invitedLearner.cookie,"workspace.read",{learnerId:b})).status,403)
+})
+test("MENTOR-02: comments target assigned artifacts; feedback only for learner; unassign removes access",async()=>{
+  const m=mentorUser.body.data.id,l=invitedLearner.body.data.id
+  assert.equal((await review(mentorUser.cookie,"comment.create",{learnerId:l,targetType:"case",targetId:assignedCase.id,body:" "})).status,400)
+  const c=await review(mentorUser.cookie,"comment.create",{learnerId:l,targetType:"case",targetId:assignedCase.id,body:"Add a boundary check"})
+  assert.equal(c.status,200);mentorComment=c.body.data
+  const learnerView=await request("/api/mentor",{cookie:invitedLearner.cookie})
+  assert.equal(learnerView.body.data.comments[0].id,mentorComment.id)
+  assert.equal((await request("/api/mentor",{cookie:secondLearner.cookie})).body.data.comments.length,0)
+  assert.equal((await review(mentorUser.cookie,"workspace.read",{learnerId:l})).body.data.comments[0].body,"Add a boundary check")
+  assert.equal((await team(teamOwner.cookie,"mentor.unassign",{mentorId:m,learnerId:l})).status,200)
+  assert.equal((await review(mentorUser.cookie,"workspace.read",{learnerId:l})).status,404)
+  assert.equal((await review(mentorUser.cookie,"comment.create",{learnerId:l,targetType:"case",targetId:assignedCase.id,body:"After unassign"})).status,404)
+  assert.equal((await request("/api/mentor",{cookie:invitedLearner.cookie})).body.data.comments[0].id,mentorComment.id)
+})
+test("TEAM-03: block revokes sessions, unblocking requires a new login; owner protected",async()=>{
+  const id=invitedLearner.body.data.id
+  assert.equal((await team(teamOwner.cookie,"member.status",{id,status:"BLOCKED"})).status,200)
+  assert.equal((await request("/api/accounts",{cookie:invitedLearner.cookie})).status,401)
+  const login=()=>request("/api/auth",{method:"POST",body:{action:"login",email:"assigned@example.test",password:"SyntheticTeamPassword123"}})
+  assert.equal((await login()).status,401)
+  assert.equal((await team(teamOwner.cookie,"member.status",{id,status:"ACTIVE"})).status,200)
+  assert.equal((await request("/api/accounts",{cookie:invitedLearner.cookie})).status,401)
+  const newLogin=await login();assert.equal(newLogin.status,200);assert.equal(newLogin.body.data.role,"LEARNER")
+  assert.equal((await request("/api/mentor",{cookie:newLogin.cookie})).body.data.comments[0].id,mentorComment.id)
+  assert.equal((await request("/api/team",{cookie:teamOwner.cookie})).status,200)
 })

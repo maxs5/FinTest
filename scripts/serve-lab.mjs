@@ -17,9 +17,16 @@ if(dataDir){
   process.once("exit",()=>{try{unlinkSync(lockPath)}catch{}})
 }
 const pg=await openLocalDatabase(dataDir)
+// Local disposable browser-suite fixture only. The hosted API never reads this flag.
+if(process.argv.includes("--e2e-team")){
+  if(persistent||process.env.VERCEL||process.env.FINTEST_ENVIRONMENT)throw new Error("E2E team fixture is local disposable only")
+  const hash=process.env.FINTEST_E2E_OWNER_INVITE_HASH
+  if(!/^[a-f0-9]{64}$/.test(hash??""))throw new Error("Missing test-only invitation hash")
+  await pg.query("INSERT INTO qa_invites(code_hash,email,role,expires_at) VALUES($1,'browser-owner@example.test','ADMIN',NOW()+INTERVAL '15 minutes')",[hash])
+}
 const mode=persistent?"local-workspace":"local-disposable"
 const db={query:(sql,params)=>pg.query(sql,params),transaction:fn=>pg.transaction(tx=>fn(tx))}
-const routes=new Map(["auth","accounts","transactions","transfers","logs","cards","payments","exchange","scenarios","qa","reset"].map(name=>["/api/"+name,makeHandler(name,db,false,true)]))
+const routes=new Map(["auth","accounts","transactions","transfers","logs","cards","payments","exchange","scenarios","qa","reset","team","mentor"].map(name=>["/api/"+name,makeHandler(name,db,false,true)]))
 const root=resolve(fileURLToPath(new URL("../dist",import.meta.url)))
 await stat(root+"/index.html")
 const types={".html":"text/html; charset=utf-8",".js":"text/javascript; charset=utf-8",".css":"text/css; charset=utf-8",".json":"application/json",".svg":"image/svg+xml",".png":"image/png",".ico":"image/x-icon"}

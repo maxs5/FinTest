@@ -2,6 +2,7 @@ export type User = {
   id: string
   name: string
   email: string
+  role?: "LEARNER" | "MENTOR" | "ADMIN"
 }
 export type Account = {
   id: string

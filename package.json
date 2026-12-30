@@ -25,6 +25,7 @@
     "test:persistence": "node --experimental-transform-types --test tests/local-workspace.test.mjs",
     "db:qa:bootstrap": "node --experimental-transform-types scripts/qa-bootstrap.mjs",
     "db:qa:bootstrap-sql": "node --experimental-transform-types scripts/qa-bootstrap-sql.mjs",
+    "db:qa:upgrade-sql": "node --experimental-transform-types scripts/qa-upgrade-sql.mjs",
     "qa:invite": "node --experimental-transform-types scripts/qa-invite.mjs",
     "test:remote": "node --experimental-transform-types --test tests/remote-qa.test.mjs",
     "check:size": "node scripts/check-code-size.mjs",

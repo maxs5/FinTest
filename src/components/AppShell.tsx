@@ -29,7 +29,7 @@ import {
 import { useState, type ReactNode } from "react"
 import { IconButton } from "./ui"
 
-export type PageId = "overview" | "accounts" | "activity" | "transfer" | "cards" | "payments" | "exchange" | "qa-dashboard" | "requirements" | "test-cases" | "test-runs" | "bugs" | "releases" | "api" | "environments" | "reports" | "logs" | "agent-qa"
+export type PageId = "overview" | "accounts" | "activity" | "transfer" | "cards" | "payments" | "exchange" | "qa-dashboard" | "requirements" | "test-cases" | "test-runs" | "bugs" | "releases" | "api" | "environments" | "reports" | "logs" | "agent-qa" | "team-admin" | "mentor" | "mentor-feedback"
 
 type NavItem = {
   id: PageId
@@ -121,12 +121,14 @@ export function AppShell({
   onSelect,
   onSignOut,
   userName,
+  role = "LEARNER",
   children,
 }: {
   active: PageId
   onSelect: (id: PageId) => void
   onSignOut: () => void
   userName: string
+  role?: "LEARNER" | "MENTOR" | "ADMIN"
   children: ReactNode
 }) {
   const [mobileOpen, setMobileOpen] = useState(false)
@@ -178,6 +180,36 @@ export function AppShell({
           <NavGroup
             title="QA workspace"
             items={qaNav}
+            active={active}
+            onSelect={select}
+          />
+          <NavGroup
+            title="Team"
+            items={
+              role === "ADMIN"
+                ? [
+                    {
+                      id: "team-admin",
+                      label: "Team administration",
+                      icon: ShieldCheck,
+                    },
+                  ]
+                : role === "MENTOR"
+                  ? [
+                      {
+                        id: "mentor",
+                        label: "Mentor workspace",
+                        icon: BookOpenCheck,
+                      },
+                    ]
+                  : [
+                      {
+                        id: "mentor-feedback",
+                        label: "Mentor feedback",
+                        icon: BookOpenCheck,
+                      },
+                    ]
+            }
             active={active}
             onSelect={select}
           />

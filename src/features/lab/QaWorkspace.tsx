@@ -57,7 +57,7 @@ type Bug = Base & {
   retest_result_id: string | null
   fixed_at: string | null
 }
-type Workspace = {
+export type Workspace = {
   requirements: Requirement[]
   cases: TestCase[]
   releases: Release[]

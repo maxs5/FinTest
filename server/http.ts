@@ -8,10 +8,12 @@ import {
 } from "./lab-service.ts"
 
 import { createPaymentService } from "./payment-service.ts"
+import { createTeamAdminService } from "./team-admin-service.ts"
+import { createTeamMentorService } from "./team-mentor-service.ts"
 import { createBankResetService } from "./bank-reset-service.ts"
 import { createQaService } from "./qa-service.ts"
 
-export type Endpoint = "auth" | "accounts" | "transactions" | "transfers" | "logs" | "cards" | "payments" | "exchange" | "scenarios" | "qa" | "reset"
+export type Endpoint = "auth" | "accounts" | "transactions" | "transfers" | "logs" | "cards" | "payments" | "exchange" | "scenarios" | "qa" | "reset" | "team" | "mentor"
 type ParsedRequest = IncomingMessage & { body?: unknown }
 const cookieName = "fintest_session"
 function sessionToken(req: IncomingMessage) {
@@ -71,6 +73,8 @@ export function makeHandler(
   const paymentService = createPaymentService(db)
   const qaService = createQaService(db)
   const resetBank = createBankResetService(db)
+  const team = createTeamAdminService(db)
+  const mentor = createTeamMentorService(db)
   const faults =
     allowFaults &&
     process.env.VERCEL !== "1" &&
@@ -91,9 +95,15 @@ export function makeHandler(
           ? ["GET", "POST", "DELETE"]
           : ["transfers", "reset"].includes(endpoint)
             ? ["POST"]
-            : ["cards", "payments", "exchange", "scenarios", "qa"].includes(
-                  endpoint,
-                )
+            : [
+                  "cards",
+                  "payments",
+                  "exchange",
+                  "scenarios",
+                  "qa",
+                  "team",
+                  "mentor",
+                ].includes(endpoint)
               ? ["GET", "POST"]
               : ["GET"]
       if (!allowed.includes(method)) {
@@ -139,6 +149,22 @@ export function makeHandler(
         })
       }
       const user = await service.session(token)
+      if (endpoint === "team")
+        return send(200, {
+          data:
+            method === "GET"
+              ? await team.overview(user.id)
+              : await team.write(user.id, await body(req), requestId),
+          meta: { requestId },
+        })
+      if (endpoint === "mentor")
+        return send(200, {
+          data:
+            method === "GET"
+              ? await mentor.overview(user.id, user.role)
+              : await mentor.write(user.id, await body(req), requestId),
+          meta: { requestId },
+        })
       if (endpoint === "reset")
         return send(200, {
           data: await resetBank(user.id, await body(req), requestId),

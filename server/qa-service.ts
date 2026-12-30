@@ -99,31 +99,31 @@ async function update(
   if (!rows.length) fail(404, "QA_RECORD_NOT_FOUND")
   return rows[0]
 }
+export async function readQaWorkspace(tx: Queryable, user: string) {
+  await tx.query("SELECT id FROM users WHERE id=$1 FOR SHARE", [user])
+  const results = []
+  for (const table of tables) {
+    results.push(
+      await tx.query(
+        "SELECT * FROM " +
+          table +
+          " WHERE user_id=$1 ORDER BY created_at DESC,id",
+        [user],
+      ),
+    )
+  }
+  return {
+    requirements: results[0].rows,
+    cases: results[1].rows,
+    releases: results[2].rows,
+    runs: results[3].rows,
+    results: results[4].rows,
+    bugs: results[5].rows,
+  }
+}
 export function createQaService(db: Database) {
   async function workspace(user: string) {
-    // Hard limits are aligned with creation caps, avoiding silently omitted coverage.
-    return db.transaction(async (tx) => {
-      await tx.query("SELECT id FROM users WHERE id=$1 FOR SHARE", [user])
-      const results = []
-      for (const table of tables) {
-        results.push(
-          await tx.query(
-            "SELECT * FROM " +
-              table +
-              " WHERE user_id=$1 ORDER BY created_at DESC,id",
-            [user],
-          ),
-        )
-      }
-      return {
-        requirements: results[0].rows,
-        cases: results[1].rows,
-        releases: results[2].rows,
-        runs: results[3].rows,
-        results: results[4].rows,
-        bugs: results[5].rows,
-      }
-    })
+    return db.transaction((tx) => readQaWorkspace(tx, user))
   }
   async function write(user: string, body: Row, requestId: string) {
     try {

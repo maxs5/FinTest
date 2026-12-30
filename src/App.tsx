@@ -26,6 +26,8 @@ import {
   AgentQA,
 } from "./features/lab/PaymentPages"
 
+import { TeamAdminPanel } from "./features/lab/TeamAdminPanel"
+import { MentorPanel, MentorFeedback } from "./features/lab/MentorPanel"
 import { LiveQAWorkspace } from "./features/lab/QaWorkspace"
 
 const pageIds: PageId[] = [
@@ -47,6 +49,9 @@ const pageIds: PageId[] = [
   "reports",
   "logs",
   "agent-qa",
+  "team-admin",
+  "mentor",
+  "mentor-feedback",
 ]
 
 function isPageId(value: string): value is PageId {
@@ -191,6 +196,24 @@ export default function App() {
     reports: <LiveQAWorkspace key="reports" kind="reports" />,
     logs: <LiveLogs />,
     "agent-qa": <AgentQA />,
+    "team-admin":
+      user.role === "ADMIN" ? (
+        <TeamAdminPanel />
+      ) : (
+        <p role="alert">Access denied.</p>
+      ),
+    mentor:
+      user.role === "MENTOR" ? (
+        <MentorPanel />
+      ) : (
+        <p role="alert">Access denied.</p>
+      ),
+    "mentor-feedback":
+      !user.role || user.role === "LEARNER" ? (
+        <MentorFeedback />
+      ) : (
+        <p role="alert">Access denied.</p>
+      ),
   }
 
   return (
@@ -200,6 +223,7 @@ export default function App() {
         onSelect={setPage}
         onSignOut={() => void signOut()}
         userName={user.name}
+        role={user.role}
       >
         {sessionError && (
           <p role="alert" className="text-danger">
