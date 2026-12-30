@@ -8,12 +8,13 @@ import {
 } from "./lab-service.ts"
 
 import { createPaymentService } from "./payment-service.ts"
+import { createEventService } from "./event-service.ts"
 import { createTeamAdminService } from "./team-admin-service.ts"
 import { createTeamMentorService } from "./team-mentor-service.ts"
 import { createBankResetService } from "./bank-reset-service.ts"
 import { createQaService } from "./qa-service.ts"
 
-export type Endpoint = "auth" | "accounts" | "transactions" | "transfers" | "logs" | "cards" | "payments" | "exchange" | "scenarios" | "qa" | "reset" | "team" | "mentor"
+export type Endpoint = "auth" | "accounts" | "transactions" | "transfers" | "logs" | "cards" | "payments" | "exchange" | "scenarios" | "qa" | "reset" | "team" | "mentor" | "events"
 type ParsedRequest = IncomingMessage & { body?: unknown }
 const cookieName = "fintest_session"
 function sessionToken(req: IncomingMessage) {
@@ -75,6 +76,7 @@ export function makeHandler(
   const resetBank = createBankResetService(db)
   const team = createTeamAdminService(db)
   const mentor = createTeamMentorService(db)
+  const events = createEventService(db)
   const faults =
     allowFaults &&
     process.env.VERCEL !== "1" &&
@@ -103,6 +105,7 @@ export function makeHandler(
                   "qa",
                   "team",
                   "mentor",
+                  "events",
                 ].includes(endpoint)
               ? ["GET", "POST"]
               : ["GET"]
@@ -149,6 +152,14 @@ export function makeHandler(
         })
       }
       const user = await service.session(token)
+      if (endpoint === "events")
+        return send(200, {
+          data:
+            method === "GET"
+              ? await events.overview(user.id)
+              : await events.act(user.id, await body(req), requestId),
+          meta: { requestId },
+        })
       if (endpoint === "team")
         return send(200, {
           data:
@@ -180,11 +191,18 @@ export function makeHandler(
           data: await service.transactions(user.id),
           meta: { requestId },
         })
-      if (endpoint === "logs")
+      if (endpoint === "logs") {
+        const query = new URL(req.url ?? "/api/logs", "http://local")
+          .searchParams
         return send(200, {
-          data: await service.logs(user.id),
+          data: await service.logs(
+            user.id,
+            query.get("requestId") ?? "",
+            query.get("action") ?? "",
+          ),
           meta: { requestId },
         })
+      }
       if (endpoint === "qa") {
         if (method === "GET")
           return send(200, {

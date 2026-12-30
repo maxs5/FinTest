@@ -13,7 +13,8 @@
 | Карты и платежи | Виртуальная карта, freeze/unfreeze, UTC-дневной лимит, атомарное списание, repeat/conflict, сверка с ledger и audit. |
 | Сброс банка | POST /api/reset: явное подтверждение, собственный learner, атомарный reset с новым EUR-счётом/получателем, 1000/0 EUR, удаление банковских операций и карт; старые ID недействительны. QA Workspace, авторизация и аудит остаются, запись BANK_RESET служит evidence и ключом идемпотентности. Только REST/UI, удалённый MCP не получает reset tool. |
 | Обмен валют | Учебный фиксированный EUR→USD, комиссия 1%, точные SQL-расчёты, два счета и две проводки, обработка повторов. |
-| API и логи | Реальные HTTP запросы, статусы, тело, время, X-Request-ID; OpenAPI для Postman/Swagger; scoped журнал аудита и транзакций. |
+| Асинхронные события | Миграция 0008: банковская транзакция и outbox событие атомарны, ручной consumer отдельно доставляет уведомление; WAITING/RETRY/DEAD/PROCESSED, 3 попытки, redrive, идемпотентный replay, correlation ID, собственная область learner. Реальный PostgreSQL, не настоящий Kafka; исторические банковские операции не переиздаются. Сброс банка очищает очередь и уведомления, сохраняет QA и аудит. |
+| API и логи | Реальные HTTP запросы, статусы, тело, время, X-Request-ID; OpenAPI для Postman/Swagger; scoped журнал аудита и транзакций; фильтр /api/logs по точному requestId (включая sourceRequestId) и action полезен для тренировки correlation в логах. |
 | Инцидент | Однократная потеря ответа после коммита платежа (503) в **локальном** стенде: анализ записи и повтор ключа. Hosted инъекция выключена. |
 | Команда и наставник | Один owner ADMIN через одноразовое bootstrap-приглашение; MENTOR и LEARNER через роль приглашения. ADMIN управляет приглашениями, статусами, назначениями; не читает чужие QA/банк. MENTOR читает QA только назначенных активных LEARNER и оставляет комментарии на конкретных артефактах, не редактирует их. Ученик видит свои комментарии; отзыв назначения сразу закрывает доступ, исторические комментарии сохраняются. Роли, приглашения, назначения и комментарии в миграции 0007, проверка на сервере в каждом запросе; ни админские, ни наставнические операции не добавлены в MCP. |
 | QA Workspace | Требование → ТК → план релиза/прогон → результат → баг → ретест. Баг VERIFIED только после FIXED и более позднего PASSED по тому же ТК. Сведения привязаны к learner; нет публичной доски, доступ наставника только по назначению. |
@@ -24,7 +25,7 @@
 - `src/features/lab/` — живые банковские страницы, API клиент, QA Workspace и Agent QA. Старые `src/pages/Banking.tsx`, `Quality.tsx`, `Dashboard.tsx` — наследие исходного макета, не считать источником данных или активной логикой.
 - `api/gateway.ts`, `vercel.json` — один gateway для банковских REST и OAuth/MCP путей, отдельные health endpoints.
 - `server/lab-service.ts`, `bank-fixture.ts`, `bank-reset-service.ts`, `payment-service.ts`, `qa-service.ts`, `team-access.ts`, `team-admin-service.ts`, `team-mentor-service.ts` — бизнес-логика; `http.ts` — HTTP валидация и маршрутизация; `database.ts`, `qa-config.ts` — проверка целевой QA БД; `oauth-provider.ts`, `remote-gateway.ts` — OAuth и удалённые MCP tools.
-- `database/migrations/` — SQL 0001–0007; применённые checksum не изменяем.
+- `database/migrations/` — SQL 0001–0008; применённые checksum не изменяем.
 - `scripts/` — локальный стенд, миграции, QA runner, MCP stdio, выдача приглашений, guarded SQL для однократной установки схемы в пустой QA БД через dashboard.
 - `tests/` — фактические проверки; `public/openapi.json` — контракт API; `.github/workflows/qa.yml` — CI; `docs/` — подробные инструкции.
 
@@ -54,7 +55,8 @@ pnpm --silent qa:agent run browser
 `pnpm check` выполняет лимит 1500 строк, typecheck, formatting, lint. `pnpm qa:mcp` — локальное подключение совместимого AI-клиента. Отчёты автоматизации публикуются в CI, импортированные отчёты помечаются как предоставленные evidence. Автономная оркестрация моделей и облачный runner ещё не реализованы.
 
 ## Проверенный статус
-Новая командная ветка: 52 локальных теста (35 API/SQL, 3 Playwright, 8 remote/migration/OAuth, 2 MCP, 1 persistence, 2 standards, 1 emitted runtime); сборка зелёная. Миграция 0007 проверена на копии схемы 0001–0006 с сохранением данных, неверные identity/checksum блокируются; cloud rollout пока проверяется.
+Новая ветка async events: 56 локальных проверок зелёные (39 API/SQL, 3 Playwright, 8 remote/migration/OAuth, 2 MCP, 1 persistence, 2 standards, 1 emitted runtime); сборка зелёная. Миграция 0008 добавляет 2 таблицы, не изменяет прежние checksum. Live rollout проверяется отдельно.
+Новая командная ветка: 52 локальных теста (35 API/SQL, 3 Playwright, 8 remote/migration/OAuth, 2 MCP, 1 persistence, 2 standards, 1 emitted runtime); сборка зелёная. Миграция 0007 проверена на копии схемы 0001–0006 с сохранением данных, неверные identity/checksum блокируются; Cloud rollout 083e340 подтверждён: 7 миграций, 30 таблиц, прежние записи сохранены, live invite/роль/mentor assignment/comment/unassign/block; четыре smoke-аккаунта заблокированы и temporary ADMIN отозван. Первый owner invite требует подтверждения.
 
 На исходном коммите этапа 4 `7696a07` реально пройдены локально 36 тестов: 26 API/SQL, 2 Playwright, 2 MCP, 1 persistence, 5 remote OAuth. Сборка локально и Vercel Preview этапа 4 успешны; GitHub Actions при последней проверке ещё queued. Это не подтверждение live QA. На ветке облачной настройки успешно выполнены 7 локальных тестов remote/guard (включая 2 новых), 2 теста стандарта и сборка. Cloud SQL bootstrap верифицирован отдельно. Новую функциональность проверять повторно на соответствующем коммите; не переносить результаты на непроверенную ветку.
 

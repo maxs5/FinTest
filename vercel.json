@@ -1,5 +1,6 @@
 {
   "rewrites": [
+    {"source":"/api/events","destination":"/api/gateway?_qa_route=/api/events"},
     {"source": "/api/team", "destination": "/api/gateway?_qa_route=/api/team"},
     {"source": "/api/mentor", "destination": "/api/gateway?_qa_route=/api/mentor"},
     {

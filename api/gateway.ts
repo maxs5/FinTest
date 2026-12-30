@@ -25,6 +25,7 @@ const bankRoutes = new Set([
   "reset",
   "team",
   "mentor",
+  "events",
   "scenarios",
   "transactions",
   "transfers",

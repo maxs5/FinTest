@@ -18,7 +18,7 @@ test("PERSIST-01: synthetic QA workspace survives reopen; migration prefix is no
     const qa=createQaService(adapt(pg))
     const req=await qa.write(session.user.id,{action:"requirement.create",title:"Stored requirement",specification:"Survives restart"},randomUUID())
     const before=(await pg.query("SELECT id,checksum FROM schema_migrations ORDER BY id")).rows
-    assert.equal(before.length,7)
+    assert.equal(before.length,8)
     await pg.close();pg=undefined
     pg=await openLocalDatabase(dir)
     const after=(await pg.query("SELECT id,checksum FROM schema_migrations ORDER BY id")).rows

@@ -69,6 +69,40 @@ test("UI-01: registration, freeze, payment replay and FX persist", async ({
     data.accounts.find((a: { currency: string }) => a.currency === "USD")
       .balance,
   ).toBe("108.90000000")
+  await page.getByRole("button", { name: "Async events", exact: true }).click()
+  await expect(
+    page.getByRole("heading", { name: "Async events lab" }),
+  ).toBeVisible()
+  const event = (
+    await (await page.request.get("/api/events")).json()
+  ).data.events.find(
+    (e: { event_type: string }) => e.event_type === "EXCHANGE_COMPLETED",
+  )
+  const card = page
+    .locator("div")
+    .filter({ has: page.getByText("EXCHANGE_COMPLETED", { exact: true }) })
+    .filter({
+      has: page.getByRole("button", { name: "Process event", exact: true }),
+    })
+    .last()
+  await card.getByRole("button", { name: "Simulate failure" }).click()
+  await expect(
+    page.getByText("SIMULATED_CONSUMER_FAILURE", { exact: true }),
+  ).toBeVisible()
+  await card.getByRole("button", { name: "Process event" }).click()
+  await expect(
+    page.getByText("PROCESSED · attempts 2", { exact: true }),
+  ).toBeVisible()
+  await expect(
+    page.getByText("EXCHANGE COMPLETED", { exact: true }),
+  ).toBeVisible()
+  await page.getByRole("button", { name: "Audit logs", exact: true }).click()
+  await page
+    .getByLabel("Request or source correlation ID")
+    .fill(event.source_request_id)
+  await page.getByRole("button", { name: "Filter logs" }).click()
+  await expect(page.getByText(/EVENT_PROCESSED ·/)).toBeVisible()
+  await expect(page.getByText(/PAYMENT_COMPLETED ·/)).toHaveCount(0)
 })
 
 test("UI-02: create linked requirement, case, run, failed result and defect", async ({

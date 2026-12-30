@@ -75,6 +75,7 @@ export function createBankResetService(db: Database) {
         "DELETE FROM transactions WHERE account_id=ANY($1::uuid[])",
         [[...ownIds, recipientAccount]],
       )
+      await tx.query("DELETE FROM lab_events WHERE user_id=$1", [userId])
       await tx.query(
         "DELETE FROM notifications WHERE user_id=$1 AND type IN ('TRANSACTION','TRANSFER','PAYMENT')",
         [userId],

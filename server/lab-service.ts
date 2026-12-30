@@ -5,6 +5,7 @@ import {
   scryptSync,
   timingSafeEqual,
 } from "node:crypto"
+import { publishBankEvent } from "./event-outbox.ts"
 import { seedBankWorkspace } from "./bank-fixture.ts"
 
 export type Row = Record<string, unknown>
@@ -210,11 +211,15 @@ export function createLabService(db: Database) {
       )
     ).rows
   }
-  async function logs(userId: string) {
+  async function logs(userId: string, requestId = "", action = "") {
+    if (requestId && !uuidPattern.test(requestId))
+      fail(400, "INVALID_REQUEST_ID")
+    if (action && !/^[A-Z_]{1,80}$/.test(action))
+      fail(400, "INVALID_LOG_ACTION")
     return (
       await db.query(
-        "SELECT id,action,entity_type,entity_id,metadata,created_at FROM audit_log WHERE user_id=$1 ORDER BY created_at DESC,id LIMIT 100",
-        [userId],
+        "SELECT id,action,entity_type,entity_id,metadata,created_at FROM audit_log WHERE user_id=$1 AND ($2='' OR metadata->>'requestId'=$2 OR metadata->>'sourceRequestId'=$2) AND ($3='' OR action=$3) ORDER BY created_at DESC,id LIMIT 100",
+        [userId, requestId, action],
       )
     ).rows
   }
@@ -323,6 +328,10 @@ export function createLabService(db: Database) {
         "INSERT INTO audit_log(user_id,action,entity_type,entity_id,metadata) VALUES($1,'TRANSFER_COMPLETED','transfer',$2,$3::jsonb)",
         [userId, id, JSON.stringify({ requestId, amount, currency: "EUR" })],
       )
+      await publishBankEvent(tx, userId, "TRANSFER_COMPLETED", id, requestId, {
+        amount,
+        currency: "EUR",
+      })
       return { ...rows[0], replayed: false }
     })
   }

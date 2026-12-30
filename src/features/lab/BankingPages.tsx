@@ -325,7 +325,10 @@ export function LiveTransactions({ compact = false }: { compact?: boolean }) {
 }
 
 export function LiveLogs() {
-  const { data, error, loading, reload } = useRead<Audit[]>("/api/logs")
+  const [requestId, setRequestId] = useState("")
+  const [action, setAction] = useState("")
+  const [path, setPath] = useState("/api/logs")
+  const { data, error, loading, reload } = useRead<Audit[]>(path)
   return (
     <div className="space-y-5">
       <PageHeader
@@ -334,6 +337,50 @@ export function LiveLogs() {
         description="Match the X-Request-ID from a successful transfer with the stored audit event."
         actions={<Refresh fn={reload} loading={loading} />}
       />
+      <Card className="p-4">
+        <form
+          className="grid gap-3 md:grid-cols-[2fr_1fr_auto_auto] md:items-end"
+          onSubmit={(e) => {
+            e.preventDefault()
+            setPath(
+              "/api/logs?" +
+                new URLSearchParams({
+                  requestId: requestId.trim(),
+                  action: action.trim(),
+                }),
+            )
+          }}
+        >
+          <Field label="Request or source correlation ID">
+            <input
+              className={inputClass}
+              value={requestId}
+              onChange={(e) => setRequestId(e.target.value)}
+              placeholder="UUID"
+            />
+          </Field>
+          <Field label="Exact action">
+            <input
+              className={inputClass}
+              value={action}
+              onChange={(e) => setAction(e.target.value)}
+              placeholder="EVENT_RETRY"
+            />
+          </Field>
+          <Button type="submit">Filter logs</Button>
+          <Button
+            type="button"
+            variant="secondary"
+            onClick={() => {
+              setRequestId("")
+              setAction("")
+              setPath("/api/logs")
+            }}
+          >
+            Clear filter
+          </Button>
+        </form>
+      </Card>
       <ErrorText message={error} />
       {loading && <p role="status">Loading logs…</p>}
       {data?.length === 0 && <p>No audit events yet.</p>}

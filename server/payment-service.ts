@@ -1,3 +1,4 @@
+import { publishBankEvent } from "./event-outbox.ts"
 import { randomInt, randomUUID } from "node:crypto"
 import {
   LabError,
@@ -257,6 +258,14 @@ export function createPaymentService(db: Database) {
         currency: c.currency,
         simulatedResponseLoss: lostResponse,
       })
+      await publishBankEvent(
+        tx,
+        user,
+        "PAYMENT_COMPLETED",
+        paymentId,
+        requestId,
+        { amount: value, currency: c.currency },
+      )
       return { ...rows[0], replayed: false, lostResponse }
     })
     const { lostResponse, ...publicResult } = result
@@ -385,6 +394,20 @@ export function createPaymentService(db: Database) {
         amount: value,
         ...quote,
       })
+      await publishBankEvent(
+        tx,
+        user,
+        "EXCHANGE_COMPLETED",
+        exchangeId,
+        requestId,
+        {
+          amount: value,
+          currency: "EUR",
+          received: quote.received,
+          quoteCurrency: "USD",
+          fee: quote.fee,
+        },
+      )
       return { ...rows[0], replayed: false }
     })
   }

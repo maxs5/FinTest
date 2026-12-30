@@ -68,8 +68,8 @@ test("CLOUD-01: config fails closed on old or mismatched database; blank QA boot
   assert.throws(()=>requireQaConfig({...env,FINTEST_ENVIRONMENT:"production"}),/REQUIRED/)
   const fresh=new PGlite({extensions:{pgcrypto}})
   try{await fresh.waitReady;const config={instanceId:env.FINTEST_QA_INSTANCE_ID}
-    assert.equal(await fresh.transaction(tx=>initializeQaSchema(tx,config)),7)
-    assert.equal(await fresh.transaction(tx=>initializeQaSchema(tx,config)),7)
+    assert.equal(await fresh.transaction(tx=>initializeQaSchema(tx,config)),8)
+    assert.equal(await fresh.transaction(tx=>initializeQaSchema(tx,config)),8)
     await assert.rejects(fresh.transaction(tx=>initializeQaSchema(tx,{instanceId:randomUUID()})),/IDENTITY_MISMATCH/)
   }finally{await fresh.close()}
   await assert.rejects(pg.transaction(tx=>initializeQaSchema(tx,{instanceId:randomUUID()})),/IDENTITY_MISMATCH/)
@@ -91,7 +91,7 @@ test("CLOUD-03: generated dashboard SQL initializes exact migrations and refuses
     const sql=await renderQaBootstrapSql(db,instanceId)
     await assert.rejects(fresh.exec(await renderQaBootstrapSql("wrongdb",instanceId)),/TARGET_MISMATCH/)
     await fresh.exec(sql)
-    assert.equal(await fresh.transaction(tx=>initializeQaSchema(tx,{instanceId})),7)
+    assert.equal(await fresh.transaction(tx=>initializeQaSchema(tx,{instanceId})),8)
     await assert.rejects(fresh.exec(sql),/REFUSE_NONEMPTY/)
     await assert.rejects(renderQaBootstrapSql("invalid';",instanceId),/INVALID/)
   }finally{await fresh.close()}
@@ -100,19 +100,19 @@ test("CLOUD-04: guarded SQL upgrade preserves existing learners and refuses wron
   const fresh=new PGlite({extensions:{pgcrypto}})
   try{
     await fresh.waitReady;const name=(await fresh.query("SELECT current_database() AS db")).rows[0].db,instanceId=randomUUID()
-    for(const migration of (await loadQaMigrations()).slice(0,6)){
+    for(const migration of (await loadQaMigrations()).slice(0,7)){
       await fresh.exec(migration.content);await fresh.query("INSERT INTO schema_migrations(id,checksum) VALUES($1,$2)",[migration.id,migration.checksum])
     }
     await fresh.query("INSERT INTO qa_deployment_identity(instance_id,environment) VALUES($1,'qa')",[instanceId])
     await fresh.query("INSERT INTO users(email,password_hash,first_name,last_name) VALUES('existing@example.test','disabled','Existing','Learner')")
-    await assert.rejects(fresh.exec(await renderQaUpgradeSql(name,randomUUID(),6)),/IDENTITY_MISMATCH/)
-    const sql=await renderQaUpgradeSql(name,instanceId,6)
-    await fresh.query("UPDATE schema_migrations SET checksum='wrong' WHERE id LIKE '0006%'")
+    await assert.rejects(fresh.exec(await renderQaUpgradeSql(name,randomUUID(),7)),/IDENTITY_MISMATCH/)
+    const sql=await renderQaUpgradeSql(name,instanceId,7)
+    await fresh.query("UPDATE schema_migrations SET checksum='wrong' WHERE id LIKE '0007%'")
     await assert.rejects(fresh.exec(sql),/HISTORY_MISMATCH/)
-    const last=(await loadQaMigrations())[5];await fresh.query("UPDATE schema_migrations SET checksum=$1 WHERE id=$2",[last.checksum,last.id])
+    const last=(await loadQaMigrations())[6];await fresh.query("UPDATE schema_migrations SET checksum=$1 WHERE id=$2",[last.checksum,last.id])
     await fresh.exec(sql)
     assert.equal((await fresh.query("SELECT email FROM users")).rows[0].email,"existing@example.test")
-    assert.equal(await fresh.transaction(tx=>initializeQaSchema(tx,{instanceId})),7)
+    assert.equal(await fresh.transaction(tx=>initializeQaSchema(tx,{instanceId})),8)
     await assert.rejects(fresh.exec(sql),/HISTORY_MISMATCH/)
   }finally{await fresh.close()}
 })
@@ -170,6 +170,6 @@ test("REMOTE-02: granted write scope modifies only its learner; revoke and refre
 })
 test("REMOTE-03: deployed routes remain one gateway, and malformed origin is denied",async()=>{
   const config=JSON.parse(await (await import("node:fs/promises")).readFile(new URL("../vercel.json",import.meta.url),"utf8"))
-  for(const path of ["/api/auth","/api/qa","/api/transfers","/api/reset","/api/team","/api/mentor","/mcp","/token","/.well-known/oauth-protected-resource/mcp"])assert.ok(config.rewrites.some(r=>r.source===path&&r.destination.startsWith("/api/gateway?")))
+  for(const path of ["/api/auth","/api/qa","/api/transfers","/api/reset","/api/team","/api/mentor","/api/events","/mcp","/token","/.well-known/oauth-protected-resource/mcp"])assert.ok(config.rewrites.some(r=>r.source===path&&r.destination.startsWith("/api/gateway?")))
   const r=await fetch(origin+"/mcp",{method:"POST",headers:{Origin:"https://untrusted.example","Content-Type":"application/json"},body:"{}"});assert.equal(r.status,403)
 })

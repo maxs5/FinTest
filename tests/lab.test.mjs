@@ -9,13 +9,13 @@ import { makeHandler } from "../server/http.ts"
 let pg, server, base
 let alice, bob, aliceAccount, aliceRecipient, bobAccount
 const endpoints = new Map()
-const migrationNames = ["0001_create_schema_migrations", "0002_create_fintech_schema", "0003_create_lab_sessions","0004_create_payment_exchange_lab","0005_create_qa_workspace","0006_create_qa_access_oauth","0007_create_qa_team"]
+const migrationNames = ["0001_create_schema_migrations", "0002_create_fintech_schema", "0003_create_lab_sessions","0004_create_payment_exchange_lab","0005_create_qa_workspace","0006_create_qa_access_oauth","0007_create_qa_team","0008_create_lab_events"]
 before(async () => {
   pg = new PGlite({ extensions: { pgcrypto } })
   await pg.waitReady
   for (const name of migrationNames) await pg.exec(await readFile(new URL("../database/migrations/"+name+".sql", import.meta.url),"utf8"))
   const db = {query:(sql,params)=>pg.query(sql,params),transaction:(fn)=>pg.transaction(tx=>fn(tx))}
-  for (const name of ["auth","accounts","transactions","transfers","logs","cards","payments","exchange","scenarios","qa","reset","team","mentor"]) endpoints.set("/api/"+name,makeHandler(name,db,false,true))
+  for (const name of ["auth","accounts","transactions","transfers","logs","cards","payments","exchange","scenarios","qa","reset","team","mentor","events"]) endpoints.set("/api/"+name,makeHandler(name,db,false,true))
   server = createServer((req,res)=>{
     const handler=endpoints.get(new URL(req.url,"http://localhost").pathname)
     if(!handler){res.statusCode=404;return res.end()}
@@ -34,9 +34,9 @@ async function request(path,{method="GET",cookie,body,headers={}}={}){
 }
 const signup=(name)=>request("/api/auth",{method:"POST",body:{action:"register",email:name+"@example.test",password:"FakePassword123",name}})
 const transfer=(cookie,overrides={})=>request("/api/transfers",{method:"POST",cookie,body:{sourceAccountId:aliceAccount.id,destinationAccountId:aliceRecipient.id,amount:"125.05",idempotencyKey:"first-transfer",description:"QA practice",...overrides}})
-test("the seven migrations create actual domain, session and team tables",async()=>{
+test("the eight migrations create actual domain, session, team and event tables",async()=>{
   const {rows}=await pg.query("SELECT table_name FROM information_schema.tables WHERE table_schema='public'")
-  assert.equal(rows.length,30)
+  assert.equal(rows.length,32)
 })
 test("private signup, password hashing, cookie, and duplicate rejection",async()=>{
   const bad=await request("/api/auth",{method:"POST",body:{action:"register",email:"real@example.com",password:"FakePassword123",name:"Fake"}})
@@ -457,4 +457,62 @@ test("TEAM-03: block revokes sessions, unblocking requires a new login; owner pr
   const newLogin=await login();assert.equal(newLogin.status,200);assert.equal(newLogin.body.data.role,"LEARNER")
   assert.equal((await request("/api/mentor",{cookie:newLogin.cookie})).body.data.comments[0].id,mentorComment.id)
   assert.equal((await request("/api/team",{cookie:teamOwner.cookie})).status,200)
+})
+
+let eventUser,eventOther,bankEvent,eventQueue
+const eventAction=(cookie,eventId,action,mode,key)=>post("/api/events",cookie,{eventId,action,mode,idempotencyKey:key})
+const events=async(cookie)=>(await request("/api/events",{cookie})).body.data
+test("EVENT-01: bank operation atomically persists one outbox event with source request ID",async()=>{
+  eventUser=await signup("event-learner");eventOther=await signup("event-other")
+  const {accounts,recipients}=(await request("/api/accounts",{cookie:eventUser.cookie})).body.data
+  eventQueue={sourceAccountId:accounts[0].id,destinationAccountId:recipients[0].id,amount:"11.50",idempotencyKey:"event-transfer"}
+  const moved=await post("/api/transfers",eventUser.cookie,eventQueue);assert.equal(moved.status,201)
+  const queue=await events(eventUser.cookie);assert.equal(queue.events.length,1);bankEvent=queue.events[0]
+  assert.equal(bankEvent.operation_id,moved.body.data.id);assert.equal(bankEvent.source_request_id,moved.headers.get("x-request-id"));assert.equal(bankEvent.status,"WAITING");assert.equal(bankEvent.attempts,0);assert.deepEqual(queue.notifications,[])
+  assert.equal((await post("/api/transfers",eventUser.cookie,eventQueue)).status,200)
+  assert.equal((await events(eventUser.cookie)).events.length,1)
+  assert.deepEqual((await events(eventOther.cookie)).events,[])
+  assert.equal((await request("/api/events")).status,401)
+  assert.equal((await eventAction(eventOther.cookie,bankEvent.id,"PROCESS","SUCCESS","foreign")).status,404)
+  const before=(await request("/api/accounts",{cookie:eventUser.cookie})).body.data
+  await pg.exec("CREATE FUNCTION fail_outbox() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'queue insert failed'; END $$; CREATE TRIGGER fail_outbox BEFORE INSERT ON lab_events FOR EACH ROW EXECUTE FUNCTION fail_outbox()")
+  try{
+    assert.equal((await post("/api/transfers",eventUser.cookie,{...eventQueue,idempotencyKey:"failed-publish"})).status,503)
+    assert.deepEqual((await request("/api/accounts",{cookie:eventUser.cookie})).body.data,before)
+    assert.equal((await events(eventUser.cookie)).events.length,1)
+  }finally{await pg.exec("DROP TRIGGER fail_outbox ON lab_events; DROP FUNCTION fail_outbox()")}
+})
+test("EVENT-02: failed consumer attempts, idempotent retry, dead letter and explicit redrive",async()=>{
+  const first=await eventAction(eventUser.cookie,bankEvent.id,"PROCESS","SIMULATE_FAILURE","f1");assert.equal(first.status,200);assert.equal(first.body.data.status,"RETRY");assert.equal(first.body.data.attempts,1)
+  const same=await eventAction(eventUser.cookie,bankEvent.id,"PROCESS","SIMULATE_FAILURE","f1");assert.equal(same.body.data.replayed,true);assert.equal(same.body.data.attempts,1)
+  assert.equal((await eventAction(eventUser.cookie,bankEvent.id,"PROCESS","SUCCESS","f1")).status,409)
+  assert.equal((await eventAction(eventUser.cookie,bankEvent.id,"REQUEUE","NONE","premature")).status,409)
+  assert.equal((await eventAction(eventUser.cookie,bankEvent.id,"PROCESS","SIMULATE_FAILURE","f2")).body.data.attempts,2)
+  const third=await eventAction(eventUser.cookie,bankEvent.id,"PROCESS","SIMULATE_FAILURE","f3");assert.equal(third.body.data.status,"DEAD");assert.equal(third.body.data.attempts,3)
+  assert.equal((await eventAction(eventUser.cookie,bankEvent.id,"PROCESS","SUCCESS","dead")).status,409)
+  assert.equal((await events(eventUser.cookie)).notifications.length,0)
+  const reset=await eventAction(eventUser.cookie,bankEvent.id,"REQUEUE","NONE","redrive");assert.equal(reset.body.data.status,"WAITING");assert.equal(reset.body.data.attempts,0)
+  assert.equal((await events(eventUser.cookie)).attempts.length,4)
+})
+test("EVENT-03: successful consumer attempts persist one notification and correlation logs; replay is harmless",async()=>{
+  const success=await eventAction(eventUser.cookie,bankEvent.id,"PROCESS","SUCCESS","success");assert.equal(success.body.data.status,"PROCESSED");assert.equal(success.body.data.attempts,1)
+  const a=await eventAction(eventUser.cookie,bankEvent.id,"PROCESS","SUCCESS","success");assert.equal(a.body.data.replayed,true)
+  const b=await eventAction(eventUser.cookie,bankEvent.id,"PROCESS","SUCCESS","again");assert.equal(b.body.data.replayed,true)
+  const queue=await events(eventUser.cookie);assert.equal(queue.notifications.length,1);assert.equal(queue.notifications[0].event_id,bankEvent.id)
+  const log=(await request("/api/logs?requestId="+bankEvent.source_request_id,{cookie:eventUser.cookie})).body.data
+  assert.ok(log.some(l=>l.action==="TRANSFER_COMPLETED"&&l.metadata.requestId===bankEvent.source_request_id))
+  assert.ok(log.some(l=>l.action==="EVENT_PROCESSED"&&l.metadata.requestId===success.headers.get("x-request-id")&&l.metadata.sourceRequestId===bankEvent.source_request_id))
+  assert.equal((await request("/api/logs?requestId="+bankEvent.source_request_id+"&action=EVENT_RETRY",{cookie:eventUser.cookie})).body.data.length,2)
+  assert.equal((await request("/api/logs?requestId="+bankEvent.source_request_id,{cookie:eventOther.cookie})).body.data.length,0)
+  assert.equal((await request("/api/logs?requestId=bogus",{cookie:eventUser.cookie})).status,400)
+})
+test("EVENT-04: payment and FX publish distinct events; reset clears queue and notifications but not audit",async()=>{
+  const acc=(await request("/api/accounts",{cookie:eventUser.cookie})).body.data.accounts[0]
+  const card=await post("/api/cards",eventUser.cookie,{action:"create",accountId:acc.id,limit:"40.00"});assert.equal(card.status,201)
+  const paid=await post("/api/payments",eventUser.cookie,{cardId:card.body.data.id,merchant:"Event test",amount:"2.50",idempotencyKey:"event-payment"});assert.equal(paid.status,201)
+  const fx=await post("/api/exchange",eventUser.cookie,{sourceAccountId:acc.id,amount:"5.00",idempotencyKey:"event-fx"});assert.equal(fx.status,201)
+  const q=await events(eventUser.cookie);assert.equal(q.events.length,3);assert.ok(q.events.some(e=>e.event_type==="PAYMENT_COMPLETED"&&e.operation_id===paid.body.data.id));assert.ok(q.events.some(e=>e.event_type==="EXCHANGE_COMPLETED"&&e.operation_id===fx.body.data.id))
+  assert.equal((await post("/api/reset",eventUser.cookie,{confirmation:"RESET_BANK",idempotencyKey:"event-reset"})).status,200)
+  const after=await events(eventUser.cookie);assert.deepEqual(after.events,[]);assert.deepEqual(after.attempts,[]);assert.deepEqual(after.notifications,[])
+  assert.ok((await request("/api/logs?requestId="+bankEvent.source_request_id,{cookie:eventUser.cookie})).body.data.some(l=>l.action==="EVENT_PROCESSED"))
 })
