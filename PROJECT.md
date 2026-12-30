@@ -23,13 +23,13 @@
 - `api/gateway.ts`, `vercel.json` — один gateway для банковских REST и OAuth/MCP путей, отдельные health endpoints.
 - `server/lab-service.ts`, `payment-service.ts`, `qa-service.ts` — бизнес-логика; `http.ts` — HTTP валидация и маршрутизация; `database.ts`, `qa-config.ts` — проверка целевой QA БД; `oauth-provider.ts`, `remote-gateway.ts` — OAuth и удалённые MCP tools.
 - `database/migrations/` — SQL 0001–0006; применённые checksum не изменяем.
-- `scripts/` — локальный стенд, миграции, QA runner, MCP stdio, выдача приглашений.
+- `scripts/` — локальный стенд, миграции, QA runner, MCP stdio, выдача приглашений, guarded SQL для однократной установки схемы в пустой QA БД через dashboard.
 - `tests/` — фактические проверки; `public/openapi.json` — контракт API; `.github/workflows/qa.yml` — CI; `docs/` — подробные инструкции.
 
 ## Окружения и безопасность
 - LOCAL persistent: `pnpm lab:workspace` — сохраняет только учебную PGlite БД локально, порт 4173.
 - LOCAL disposable: `pnpm lab:local` — одноразовое окружение, автотесты используют независимые fixtures (Playwright порт 4174).
-- QA cloud: [fin-test-qa](https://vercel.com/test11-ce81/fin-test-qa) (создан, отслеживает `feat/fin-test-remote-mcp-qa`); отдельная пустая Neon БД, bootstrap с проверкой host/db и UUID instance, разрешённые OAuth redirect. **Neon ещё не подключена; запуск/удалённый MCP не подтверждены.**
+- QA cloud: [fin-test-qa](https://vercel.com/test11-ce81/fin-test-qa) (создан; отдельная Neon Free БД `fintest-qa-db` подключена только к Production **нового** QA-проекта с префиксом `FINTEST_QA`; `neondb` до bootstrap была пустой. 6 миграций применены, 27 таблиц, 6 SHA-256 совпали и идентификатор QA подтверждён SQL-запросом. Параметры окружения сохранены. Live API и удалённый MCP пока не подтверждены.
 - Старый [fin-test](https://vercel.com/test11-ce81/fin-test) связан с main; не менять. STAGE/PROD-SIM для новой архитектуры не настроены.
 - `FINTEST_ENABLE_REMOTE_MCP` выключен до верификации QA. Legacy `db:migrate` отключён; только явный guarded QA bootstrap, не использовать production DATABASE_URL. Не хранить секреты в Git.
 
@@ -52,7 +52,7 @@ pnpm --silent qa:agent run browser
 `pnpm check` выполняет лимит 1500 строк, typecheck, formatting, lint. `pnpm qa:mcp` — локальное подключение совместимого AI-клиента. Отчёты автоматизации публикуются в CI, импортированные отчёты помечаются как предоставленные evidence. Автономная оркестрация моделей и облачный runner ещё не реализованы.
 
 ## Проверенный статус
-На исходном коммите этапа 4 `7696a07` реально пройдены локально 36 тестов: 26 API/SQL, 2 Playwright, 2 MCP, 1 persistence, 5 remote OAuth. Сборка локально и Vercel Preview этапа 4 успешны; GitHub Actions при последней проверке ещё queued. Это не подтверждение live QA. Новую функциональность проверять повторно на соответствующем коммите; не переносить результаты на непроверенную ветку.
+На исходном коммите этапа 4 `7696a07` реально пройдены локально 36 тестов: 26 API/SQL, 2 Playwright, 2 MCP, 1 persistence, 5 remote OAuth. Сборка локально и Vercel Preview этапа 4 успешны; GitHub Actions при последней проверке ещё queued. Это не подтверждение live QA. На ветке облачной настройки успешно выполнены 7 локальных тестов remote/guard (включая 2 новых), 2 теста стандарта и сборка. Cloud SQL bootstrap верифицирован отдельно. Новую функциональность проверять повторно на соответствующем коммите; не переносить результаты на непроверенную ветку.
 
 ## Правила обновления
 [AGENTS.md](AGENTS.md) обязательно для каждого изменения; новая ветка, без main, платных услуг, дублей и исходников >1500 строк. Этот файл — единый актуальный обзор: при новой фиче добавить/обновить строку модуля, структуру, поведение и проверенный статус. [TECHNICAL_ROADMAP.md](TECHNICAL_ROADMAP.md) содержит только приоритеты и этапы, не дублируя систему.

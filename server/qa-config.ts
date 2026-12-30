@@ -13,9 +13,22 @@ export function requireQaConfig(
 ): QaConfig {
   if (env.FINTEST_ENVIRONMENT !== "qa")
     throw new Error("QA_ENVIRONMENT_REQUIRED")
+  // A native Neon integration can supply its own independent host/database
+  // settings. Trust them only when the pinned, separately verified project ID
+  // matches. Explicit manual settings remain authoritative.
+  const expectedNeonProject = env.FINTEST_QA_EXPECTED_NEON_PROJECT_ID
+  if (
+    expectedNeonProject &&
+    expectedNeonProject !== env.FINTEST_QA_NEON_PROJECT_ID
+  )
+    throw new Error("QA_NEON_PROJECT_MISMATCH")
   const url = env.FINTEST_QA_DATABASE_URL,
-    host = env.FINTEST_QA_DB_HOST,
-    database = env.FINTEST_QA_DB_NAME,
+    host =
+      env.FINTEST_QA_DB_HOST ??
+      (expectedNeonProject ? env.FINTEST_QA_PGHOST : undefined),
+    database =
+      env.FINTEST_QA_DB_NAME ??
+      (expectedNeonProject ? env.FINTEST_QA_PGDATABASE : undefined),
     instanceId = env.FINTEST_QA_INSTANCE_ID,
     origin = env.FINTEST_QA_ORIGIN
   if (

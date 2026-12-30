@@ -5,6 +5,7 @@ import {createHash,randomBytes,randomUUID} from "node:crypto"
 import {PGlite} from "@electric-sql/pglite"
 import {pgcrypto} from "@electric-sql/pglite/contrib/pgcrypto"
 import {openLocalDatabase} from "../scripts/local-db.mjs"
+import {renderQaBootstrapSql} from "../scripts/qa-bootstrap-sql.mjs"
 import {initializeQaSchema} from "../scripts/qa-bootstrap.mjs"
 import {requireQaConfig} from "../server/qa-config.ts"
 import {createLabService} from "../server/lab-service.ts"
@@ -71,6 +72,28 @@ test("CLOUD-01: config fails closed on old or mismatched database; blank QA boot
     await assert.rejects(fresh.transaction(tx=>initializeQaSchema(tx,{instanceId:randomUUID()})),/IDENTITY_MISMATCH/)
   }finally{await fresh.close()}
   await assert.rejects(pg.transaction(tx=>initializeQaSchema(tx,{instanceId:randomUUID()})),/IDENTITY_MISMATCH/)
+})
+test("CLOUD-02: native Neon settings require an independent pinned project ID",()=>{
+  const env={FINTEST_ENVIRONMENT:"qa",FINTEST_QA_DATABASE_URL:"postgresql://qa:pw@qa-test.example/neondb?sslmode=require",FINTEST_QA_PGHOST:"qa-test.example",FINTEST_QA_PGDATABASE:"neondb",FINTEST_QA_NEON_PROJECT_ID:"new-project",FINTEST_QA_EXPECTED_NEON_PROJECT_ID:"new-project",FINTEST_QA_INSTANCE_ID:randomUUID(),FINTEST_QA_ORIGIN:"https://qa.example"}
+  assert.equal(requireQaConfig(env).database,"neondb")
+  assert.throws(()=>requireQaConfig({...env,FINTEST_QA_EXPECTED_NEON_PROJECT_ID:undefined}),/REQUIRED/)
+  assert.throws(()=>requireQaConfig({...env,FINTEST_QA_NEON_PROJECT_ID:"old-project"}),/MISMATCH/)
+  assert.throws(()=>requireQaConfig({...env,FINTEST_QA_PGHOST:"wrong.example"}),/MISMATCH/)
+  assert.throws(()=>requireQaConfig({...env,FINTEST_QA_DB_NAME:"wrongdb"}),/MISMATCH/)
+  assert.throws(()=>requireQaConfig({...env,DATABASE_URL:env.FINTEST_QA_DATABASE_URL}),/SEPARATE/)
+})
+test("CLOUD-03: generated dashboard SQL initializes exact migrations and refuses nonempty DB",async()=>{
+  const fresh=new PGlite({extensions:{pgcrypto}})
+  try{
+    await fresh.waitReady
+    const db=(await fresh.query("SELECT current_database() AS db")).rows[0].db,instanceId=randomUUID()
+    const sql=await renderQaBootstrapSql(db,instanceId)
+    await assert.rejects(fresh.exec(await renderQaBootstrapSql("wrongdb",instanceId)),/TARGET_MISMATCH/)
+    await fresh.exec(sql)
+    assert.equal(await fresh.transaction(tx=>initializeQaSchema(tx,{instanceId})),6)
+    await assert.rejects(fresh.exec(sql),/REFUSE_NONEMPTY/)
+    await assert.rejects(renderQaBootstrapSql("invalid';",instanceId),/INVALID/)
+  }finally{await fresh.close()}
 })
 test("INVITE-01: one-time invitation bound to synthetic email; no public registration",async()=>{
   const service=createLabService(db),code=randomBytes(32).toString("hex")

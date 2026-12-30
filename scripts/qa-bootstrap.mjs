@@ -5,11 +5,14 @@ import { readdir,readFile } from "node:fs/promises"
 import { fileURLToPath } from "node:url"
 import { resolve } from "node:path"
 import { requireQaConfig } from "../server/qa-config.ts"
-export async function initializeQaSchema(client,config){
+export async function loadQaMigrations(){
   const dir=new URL("../database/migrations/",import.meta.url)
   const names=(await readdir(dir)).filter(n=>/^\d{4}_[a-z0-9_-]+\.sql$/.test(n)).sort()
   if(new Set(names.map(n=>n.slice(0,4))).size!==names.length||names[0]!=="0001_create_schema_migrations.sql")throw new Error("INVALID_MIGRATION_SEQUENCE")
-  const migrations=await Promise.all(names.map(async name=>{const content=await readFile(new URL(name,dir),"utf8");return {id:name.slice(0,-4),content,checksum:createHash("sha256").update(content).digest("hex")}}))
+  return Promise.all(names.map(async name=>{const content=await readFile(new URL(name,dir),"utf8");return {id:name.slice(0,-4),content,checksum:createHash("sha256").update(content).digest("hex")}}))
+}
+export async function initializeQaSchema(client,config){
+  const migrations=await loadQaMigrations()
   const {rows:tables}=await client.query("SELECT table_name FROM information_schema.tables WHERE table_schema='public' AND table_type='BASE TABLE'")
   const hasIdentity=tables.some(t=>t.table_name==="qa_deployment_identity")
   if(hasIdentity){
