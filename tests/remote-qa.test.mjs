@@ -149,6 +149,6 @@ test("REMOTE-02: granted write scope modifies only its learner; revoke and refre
 })
 test("REMOTE-03: deployed routes remain one gateway, and malformed origin is denied",async()=>{
   const config=JSON.parse(await (await import("node:fs/promises")).readFile(new URL("../vercel.json",import.meta.url),"utf8"))
-  for(const path of ["/api/auth","/api/qa","/api/transfers","/mcp","/token","/.well-known/oauth-protected-resource/mcp"])assert.ok(config.rewrites.some(r=>r.source===path&&r.destination.startsWith("/api/gateway?")))
+  for(const path of ["/api/auth","/api/qa","/api/transfers","/api/reset","/mcp","/token","/.well-known/oauth-protected-resource/mcp"])assert.ok(config.rewrites.some(r=>r.source===path&&r.destination.startsWith("/api/gateway?")))
   const r=await fetch(origin+"/mcp",{method:"POST",headers:{Origin:"https://untrusted.example","Content-Type":"application/json"},body:"{}"});assert.equal(r.status,403)
 })

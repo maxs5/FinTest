@@ -5,6 +5,7 @@ import {
   scryptSync,
   timingSafeEqual,
 } from "node:crypto"
+import { seedBankWorkspace } from "./bank-fixture.ts"
 
 export type Row = Record<string, unknown>
 export interface Queryable {
@@ -88,8 +89,6 @@ export function createLabService(db: Database) {
         const digest = passwordHash(password)
         const userId = randomUUID()
         const recipientId = randomUUID()
-        const accountId = randomUUID()
-        const recipientAccountId = randomUUID()
         await tx.query(
           "INSERT INTO users(id,email,password_hash,first_name,last_name) VALUES($1,$2,$3,$4,'Learner'),($5,$6,$7,'Morgan','Demo')",
           [
@@ -102,18 +101,7 @@ export function createLabService(db: Database) {
             "disabled",
           ],
         )
-        await tx.query(
-          "INSERT INTO accounts(id,user_id,currency,balance,available_balance) VALUES($1,$2,'EUR',1000.00,1000.00),($3,$4,'EUR',0.00,0.00)",
-          [accountId, userId, recipientAccountId, recipientId],
-        )
-        await tx.query(
-          "INSERT INTO lab_recipients(user_id,account_id) VALUES($1,$2)",
-          [userId, recipientAccountId],
-        )
-        await tx.query(
-          "INSERT INTO transactions(account_id,type,status,direction,amount,currency,balance_after,description,completed_at) VALUES($1,'DEPOSIT','COMPLETED','CREDIT',1000,'EUR',1000,'Initial synthetic funds',NOW())",
-          [accountId],
-        )
+        await seedBankWorkspace(tx, userId, recipientId)
         return {
           token: await makeSession(tx, userId),
           user: { id: userId, name, email },
@@ -183,15 +171,18 @@ export function createLabService(db: Database) {
       ])
   }
   async function accounts(userId: string) {
-    const { rows } = await db.query(
-      "SELECT id,currency,balance::text,available_balance::text,status FROM accounts WHERE user_id=$1 ORDER BY created_at,id",
-      [userId],
-    )
-    const { rows: recipients } = await db.query(
-      "SELECT a.id,a.currency,u.first_name AS name FROM lab_recipients r JOIN accounts a ON a.id=r.account_id JOIN users u ON u.id=a.user_id WHERE r.user_id=$1",
-      [userId],
-    )
-    return { accounts: rows, recipients }
+    return db.transaction(async (tx) => {
+      await tx.query("SELECT id FROM users WHERE id=$1 FOR SHARE", [userId])
+      const { rows } = await tx.query(
+        "SELECT id,currency,balance::text,available_balance::text,status FROM accounts WHERE user_id=$1 ORDER BY created_at,id",
+        [userId],
+      )
+      const { rows: recipients } = await tx.query(
+        "SELECT a.id,a.currency,u.first_name AS name FROM lab_recipients r JOIN accounts a ON a.id=r.account_id JOIN users u ON u.id=a.user_id WHERE r.user_id=$1",
+        [userId],
+      )
+      return { accounts: rows, recipients }
+    })
   }
   async function transactions(userId: string) {
     return (

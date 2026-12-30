@@ -15,7 +15,7 @@ before(async () => {
   await pg.waitReady
   for (const name of migrationNames) await pg.exec(await readFile(new URL("../database/migrations/"+name+".sql", import.meta.url),"utf8"))
   const db = {query:(sql,params)=>pg.query(sql,params),transaction:(fn)=>pg.transaction(tx=>fn(tx))}
-  for (const name of ["auth","accounts","transactions","transfers","logs","cards","payments","exchange","scenarios","qa"]) endpoints.set("/api/"+name,makeHandler(name,db,false,true))
+  for (const name of ["auth","accounts","transactions","transfers","logs","cards","payments","exchange","scenarios","qa","reset"]) endpoints.set("/api/"+name,makeHandler(name,db,false,true))
   server = createServer((req,res)=>{
     const handler=endpoints.get(new URL(req.url,"http://localhost").pathname)
     if(!handler){res.statusCode=404;return res.end()}
@@ -244,6 +244,7 @@ test("API-01: OpenAPI exposes every implemented banking route and local incident
     assert.ok(s.paths["/api/"+route].get.responses[200])
     assert.ok(s.paths["/api/"+route].post.requestBody.content["application/json"].schema.$ref)
   }
+  assert.equal(s.paths["/api/reset"].post.requestBody.content["application/json"].schema.properties.confirmation.const,"RESET_BANK")
 })
 
 let qaUser, otherQa, requirement, testCase, release, manualRun, failedResult, defect, retest, reportId
@@ -307,4 +308,69 @@ test("QA-04: imported results link by exact ref; conflict and invalid reports do
   assert.equal((await qa("result.record",{runId:reportId,caseId:testCase.id,status:"PASSED",evidence:"tamper"})).status,409)
   assert.equal((await workspace()).runs.length,w.runs.length)
   assert.equal((await workspace(otherQa.cookie)).results.length,0)
+})
+
+let resetOld, resetFresh, resetReceipt, resetKey, resetDocSnapshot
+const reset=(cookie,overrides={})=>post("/api/reset",cookie,{confirmation:"RESET_BANK",idempotencyKey:resetKey,...overrides})
+test("RESET-01: explicit confirmation and authenticated own learner only; reset preserves QA documentation and audit",async()=>{
+  resetKey="reset-main"
+  resetOld=(await request("/api/accounts",{cookie:qaUser.cookie})).body.data
+  const a=resetOld.accounts[0],r=resetOld.recipients[0]
+  const transferInput={sourceAccountId:a.id,destinationAccountId:r.id,amount:"10.00",idempotencyKey:"pre-reset-transfer"}
+  const moved=await post("/api/transfers",qaUser.cookie,transferInput);assert.equal(moved.status,201)
+  const c=await post("/api/cards",qaUser.cookie,{action:"create",accountId:a.id,limit:"100.00"});assert.equal(c.status,201)
+  assert.equal((await post("/api/payments",qaUser.cookie,{cardId:c.body.data.id,merchant:"Reset fixture",amount:"5.00",idempotencyKey:"reset-payment"})).status,201)
+  assert.equal((await post("/api/exchange",qaUser.cookie,{sourceAccountId:a.id,amount:"20.00",idempotencyKey:"reset-exchange"})).status,201)
+  await pg.query("INSERT INTO lab_scenarios(user_id,mode) VALUES($1,'PAYMENT_RESPONSE_LOST')",[qaUser.body.data.id])
+  const before=(await request("/api/accounts",{cookie:qaUser.cookie})).body.data, otherBank=(await request("/api/accounts",{cookie:bob.cookie})).body.data
+  resetDocSnapshot=await workspace()
+  assert.equal((await reset(undefined)).status,401)
+  assert.equal((await request("/api/reset",{cookie:qaUser.cookie})).status,405)
+  assert.equal((await reset(qaUser.cookie,{confirmation:"wrong"})).status,400)
+  assert.equal((await reset(qaUser.cookie,{userId:bob.body.data.id})).status,400)
+  assert.equal((await request("/api/reset",{method:"POST",cookie:qaUser.cookie,headers:{Origin:"https://foreign.example"},body:{confirmation:"RESET_BANK",idempotencyKey:resetKey}})).status,403)
+  assert.deepEqual((await request("/api/accounts",{cookie:qaUser.cookie})).body.data,before)
+  const z=await reset(qaUser.cookie);assert.equal(z.status,200);assert.equal(z.body.data.replayed,false);resetReceipt=z.body.data
+  resetFresh=(await request("/api/accounts",{cookie:qaUser.cookie})).body.data
+  assert.equal(resetFresh.accounts.length,1);assert.equal(resetFresh.accounts[0].balance,"1000.00000000");assert.equal(resetFresh.accounts[0].available_balance,"1000.00000000")
+  assert.notEqual(resetFresh.accounts[0].id,a.id);assert.notEqual(resetFresh.recipients[0].id,r.id)
+  assert.equal((await pg.query("SELECT balance::text FROM accounts WHERE id=$1",[resetFresh.recipients[0].id])).rows[0].balance,"0.00000000")
+  assert.deepEqual((await request("/api/accounts",{cookie:bob.cookie})).body.data,otherBank)
+  assert.deepEqual(await workspace(),resetDocSnapshot)
+  for(const path of ["/api/cards","/api/payments"]){assert.deepEqual((await request(path,{cookie:qaUser.cookie})).body.data,[])}
+  assert.deepEqual((await request("/api/exchange",{cookie:qaUser.cookie})).body.data.history,[])
+  const txs=(await request("/api/transactions",{cookie:qaUser.cookie})).body.data;assert.equal(txs.length,1);assert.equal(txs[0].type,"DEPOSIT")
+  assert.equal((await pg.query("SELECT count(*)::int n FROM lab_scenarios WHERE user_id=$1",[qaUser.body.data.id])).rows[0].n,0)
+  assert.equal((await pg.query("SELECT count(*)::int n FROM transfers WHERE source_account_id=$1",[a.id])).rows[0].n,0)
+  const logs=(await request("/api/logs",{cookie:qaUser.cookie})).body.data
+  assert.ok(logs.some(l=>l.entity_id===moved.body.data.id));assert.ok(logs.some(l=>l.action==="BANK_RESET"&&l.entity_id===resetReceipt.resetId&&l.metadata.requestId===z.headers.get("x-request-id")))
+  assert.equal((await post("/api/transfers",qaUser.cookie,transferInput)).status,404)
+  assert.equal((await post("/api/payments",qaUser.cookie,{cardId:c.body.data.id,merchant:"Reset fixture",amount:"5.00",idempotencyKey:"reset-payment"})).status,404)
+})
+test("RESET-02: replay cannot wipe a newly created transaction, concurrent identical resets apply once",async()=>{
+  const a=resetFresh.accounts[0],r=resetFresh.recipients[0]
+  assert.equal((await post("/api/transfers",qaUser.cookie,{sourceAccountId:a.id,destinationAccountId:r.id,amount:"5.00",idempotencyKey:"after-reset-transfer"})).status,201)
+  const replay=await reset(qaUser.cookie);assert.equal(replay.status,200);assert.equal(replay.body.data.replayed,true);assert.equal(replay.body.data.resetId,resetReceipt.resetId)
+  assert.equal((await request("/api/accounts",{cookie:qaUser.cookie})).body.data.accounts[0].balance,"995.00000000")
+  const two=await Promise.all([reset(qaUser.cookie,{idempotencyKey:"concurrent-reset"}),reset(qaUser.cookie,{idempotencyKey:"concurrent-reset"})])
+  assert.deepEqual(two.map(v=>v.status),[200,200]);assert.deepEqual(two.map(v=>v.body.data.replayed).sort(),[false,true]);assert.equal(two[0].body.data.resetId,two[1].body.data.resetId)
+  assert.deepEqual(await workspace(),resetDocSnapshot)
+})
+test("RESET-03: audit failure rolls every change back",async()=>{
+  const before=(await request("/api/accounts",{cookie:qaUser.cookie})).body.data
+  await pg.exec("CREATE FUNCTION fail_bank_reset() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN IF NEW.action='BANK_RESET' THEN RAISE EXCEPTION 'forced reset rollback'; END IF; RETURN NEW; END $$; CREATE TRIGGER fail_bank_reset BEFORE INSERT ON audit_log FOR EACH ROW EXECUTE FUNCTION fail_bank_reset()")
+  try{
+    assert.equal((await reset(qaUser.cookie,{idempotencyKey:"failed-reset"})).status,503)
+    assert.deepEqual((await request("/api/accounts",{cookie:qaUser.cookie})).body.data,before)
+    assert.deepEqual(await workspace(),resetDocSnapshot)
+    assert.equal((await pg.query("SELECT count(*)::int n FROM audit_log WHERE action='BANK_RESET' AND metadata->>'idempotencyKey'='failed-reset'")).rows[0].n,0)
+  }finally{await pg.exec("DROP TRIGGER fail_bank_reset ON audit_log; DROP FUNCTION fail_bank_reset()")}
+})
+test("RESET-04: corrupted recipient mapping cannot delete another learner's account",async()=>{
+  const own=(await request("/api/accounts",{cookie:qaUser.cookie})).body.data
+  const other=(await request("/api/accounts",{cookie:bob.cookie})).body.data
+  await pg.query("UPDATE lab_recipients SET account_id=$2 WHERE user_id=$1",[qaUser.body.data.id,other.accounts[0].id])
+  try{assert.equal((await reset(qaUser.cookie,{idempotencyKey:"bad-recipient"})).status,409);assert.deepEqual((await request("/api/accounts",{cookie:bob.cookie})).body.data,other)}
+  finally{await pg.query("UPDATE lab_recipients SET account_id=$2 WHERE user_id=$1",[qaUser.body.data.id,own.recipients[0].id])}
+  assert.deepEqual((await request("/api/accounts",{cookie:qaUser.cookie})).body.data,own)
 })

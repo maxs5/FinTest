@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react"
+import { BankResetPanel } from "./BankResetPanel"
 import { ArrowRight, Send, RefreshCw } from "lucide-react"
 import {
   Button,
@@ -68,6 +69,11 @@ export function LiveAccounts({
 }) {
   const { data, error, loading, reload } =
     useRead<AccountsPayload>("/api/accounts")
+  const [bankGeneration, setBankGeneration] = useState(0)
+  async function refreshAfterReset() {
+    await reload()
+    setBankGeneration((generation) => generation + 1)
+  }
   return (
     <div className="space-y-6">
       <PageHeader
@@ -109,7 +115,8 @@ export function LiveAccounts({
         ))}
       </div>
       {data && data.accounts.length === 0 && <p>No accounts found.</p>}
-      {overview && <LiveTransactions compact />}
+      {overview && <LiveTransactions key={bankGeneration} compact />}
+      {overview && <BankResetPanel onReset={refreshAfterReset} />}
     </div>
   )
 }

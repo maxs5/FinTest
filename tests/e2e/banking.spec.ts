@@ -162,4 +162,50 @@ test("UI-02: create linked requirement, case, run, failed result and defect", as
   expect(w.data.bugs[0].result_id).toBe(w.data.results[0].id)
   expect(w.data.results[0].case_id).toBe(w.data.cases[0].id)
   expect(w.data.cases[0].requirement_id).toBe(w.data.requirements[0].id)
+  const initial = (await (await page.request.get("/api/accounts")).json()).data
+  const transfer = await page.request.post("/api/transfers", {
+    data: {
+      sourceAccountId: initial.accounts[0].id,
+      destinationAccountId: initial.recipients[0].id,
+      amount: "15.00",
+      idempotencyKey: randomUUID(),
+    },
+  })
+  expect(transfer.status()).toBe(201)
+  await page.getByRole("button", { name: "Overview", exact: true }).click()
+  await expect(
+    page
+      .locator("section")
+      .filter({ has: page.getByRole("heading", { name: "Training account" }) })
+      .getByText("EUR 985.00", { exact: true }),
+  ).toBeVisible()
+  await page.getByRole("button", { name: "Reset bank data" }).click()
+  await expect(
+    page.getByRole("button", { name: "Confirm bank reset" }),
+  ).toBeDisabled()
+  await page.getByRole("button", { name: "Cancel", exact: true }).click()
+  await expect(
+    page
+      .locator("section")
+      .filter({ has: page.getByRole("heading", { name: "Training account" }) })
+      .getByText("EUR 985.00", { exact: true }),
+  ).toBeVisible()
+  await page.getByRole("button", { name: "Reset bank data" }).click()
+  await page.getByLabel("Type RESET to confirm").fill("RESET")
+  await page.getByRole("button", { name: "Confirm bank reset" }).click()
+  await expect(
+    page.getByText("Training bank reset. QA documentation preserved."),
+  ).toBeVisible()
+  await expect(
+    page
+      .locator("section")
+      .filter({ has: page.getByRole("heading", { name: "Training account" }) })
+      .getByText("EUR 1000.00", { exact: true }),
+  ).toBeVisible()
+  const restored = (await (await page.request.get("/api/accounts")).json()).data
+  expect(restored.accounts[0].id).not.toBe(initial.accounts[0].id)
+  await page.getByRole("button", { name: "Bugs", exact: true }).click()
+  await expect(
+    page.getByRole("heading", { name: "Frozen card accepted" }),
+  ).toBeVisible()
 })

@@ -22,6 +22,7 @@ const bankRoutes = new Set([
   "logs",
   "payments",
   "qa",
+  "reset",
   "scenarios",
   "transactions",
   "transfers",

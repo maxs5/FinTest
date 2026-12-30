@@ -1,6 +1,10 @@
 {
   "rewrites": [
     {
+      "source": "/api/reset",
+      "destination": "/api/gateway?_qa_route=/api/reset"
+    },
+    {
       "source": "/api/auth",
       "destination": "/api/gateway?_qa_route=/api/auth"
     },

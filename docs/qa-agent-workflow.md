@@ -35,6 +35,7 @@ JSON: runId, suite, environment, timestamps, status, exitCode, checks (имя/с
 - PAY-01: оплата 201, списание, debit ledger и audit request ID. PAY-02: replay 200 без повторного списания, иной payload 409, чужая карта 404, невалидная сумма 400.
 - PAY-03: UTC-дневной лимит, границы, атомарный rollback при недостатке средств.
 - FX-01: EUR→USD, комиссия round(amount*0.01,2), credit round((amount-fee)*1.10,2), обе проводки. FX-02: повтор/конфликт/rollback, изоляция.
+- RESET-01–04: POST /api/reset с явным подтверждением и ключом, только личный синтетический банк. Новые идентификаторы, 1000/0 EUR, одна стартовая проводка, прежняя QA-документация и audit сохранены; повтор не очищает новые операции, ошибка откатывает всё, неверный получатель не затрагивает чужие данные. Выполнять на одноразовом fixture.
 - FAULT-01: только локальный пользовательский one-shot инцидент: 503 после успешного коммита платежа. Изучить audit по X-Request-ID и повторить с тем же ключом. FAULT-02: размещённый обработчик запрещает инъекцию.
 - Источник истины: публичный OpenAPI + код и миграции. Не допускается использовать реальные деньги и реальные email/пароли.
 
@@ -52,4 +53,4 @@ GitHub Actions запускает quality build, исполняемый регр
 5. Агентный цикл анализа диффа, генерации тестов, исполнения и triage; внешние модели только по выбору владельца, без ложных «AI работает».
 
 ## Stage 3 update
-The SQL workspace and local MCP stdio are implemented. Use `pnpm lab:workspace` to retain learner items, and `pnpm qa:mcp` from a compatible MCP client. Tool discovery, actual scoped API writes, regression and import are integration-tested; see [qa-mcp.md](qa-mcp.md). Remote OAuth/MCP and autonomous external LLM orchestration are still next-stage work.
+The SQL workspace and local MCP stdio are implemented. Use `pnpm lab:workspace` to retain learner items, and `pnpm qa:mcp` from a compatible MCP client. Tool discovery, actual scoped API writes, regression and import are integration-tested; see [qa-mcp.md](qa-mcp.md). Remote OAuth/MCP code is implemented locally but live remote client connection and external LLM orchestration remain unverified.

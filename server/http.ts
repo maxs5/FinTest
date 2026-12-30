@@ -8,9 +8,10 @@ import {
 } from "./lab-service.ts"
 
 import { createPaymentService } from "./payment-service.ts"
+import { createBankResetService } from "./bank-reset-service.ts"
 import { createQaService } from "./qa-service.ts"
 
-export type Endpoint = "auth" | "accounts" | "transactions" | "transfers" | "logs" | "cards" | "payments" | "exchange" | "scenarios" | "qa"
+export type Endpoint = "auth" | "accounts" | "transactions" | "transfers" | "logs" | "cards" | "payments" | "exchange" | "scenarios" | "qa" | "reset"
 type ParsedRequest = IncomingMessage & { body?: unknown }
 const cookieName = "fintest_session"
 function sessionToken(req: IncomingMessage) {
@@ -69,6 +70,7 @@ export function makeHandler(
   const service = createLabService(db)
   const paymentService = createPaymentService(db)
   const qaService = createQaService(db)
+  const resetBank = createBankResetService(db)
   const faults =
     allowFaults &&
     process.env.VERCEL !== "1" &&
@@ -87,7 +89,7 @@ export function makeHandler(
       const allowed =
         endpoint === "auth"
           ? ["GET", "POST", "DELETE"]
-          : endpoint === "transfers"
+          : ["transfers", "reset"].includes(endpoint)
             ? ["POST"]
             : ["cards", "payments", "exchange", "scenarios", "qa"].includes(
                   endpoint,
@@ -137,6 +139,11 @@ export function makeHandler(
         })
       }
       const user = await service.session(token)
+      if (endpoint === "reset")
+        return send(200, {
+          data: await resetBank(user.id, await body(req), requestId),
+          meta: { requestId },
+        })
       if (endpoint === "accounts")
         return send(200, {
           data: await service.accounts(user.id),

@@ -392,10 +392,13 @@ export function createPaymentService(db: Database) {
     if (mode !== undefined) {
       if (mode !== "NONE" && mode !== "PAYMENT_RESPONSE_LOST")
         fail(400, "INVALID_SCENARIO")
-      await db.query(
-        "INSERT INTO lab_scenarios(user_id,mode) VALUES($1,$2) ON CONFLICT(user_id) DO UPDATE SET mode=EXCLUDED.mode,updated_at=NOW()",
-        [user, mode],
-      )
+      await db.transaction(async (tx) => {
+        await lockUser(tx, user)
+        await tx.query(
+          "INSERT INTO lab_scenarios(user_id,mode) VALUES($1,$2) ON CONFLICT(user_id) DO UPDATE SET mode=EXCLUDED.mode,updated_at=NOW()",
+          [user, mode],
+        )
+      })
     }
     const { rows } = await db.query(
       "SELECT mode FROM lab_scenarios WHERE user_id=$1",
