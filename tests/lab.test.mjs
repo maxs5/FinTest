@@ -9,13 +9,13 @@ import { makeHandler } from "../server/http.ts"
 let pg, server, base
 let alice, bob, aliceAccount, aliceRecipient, bobAccount
 const endpoints = new Map()
-const migrationNames = ["0001_create_schema_migrations", "0002_create_fintech_schema", "0003_create_lab_sessions"]
+const migrationNames = ["0001_create_schema_migrations", "0002_create_fintech_schema", "0003_create_lab_sessions","0004_create_payment_exchange_lab"]
 before(async () => {
   pg = new PGlite({ extensions: { pgcrypto } })
   await pg.waitReady
   for (const name of migrationNames) await pg.exec(await readFile(new URL("../database/migrations/"+name+".sql", import.meta.url),"utf8"))
   const db = {query:(sql,params)=>pg.query(sql,params),transaction:(fn)=>pg.transaction(tx=>fn(tx))}
-  for (const name of ["auth","accounts","transactions","transfers","logs"]) endpoints.set("/api/"+name,makeHandler(name,db,false))
+  for (const name of ["auth","accounts","transactions","transfers","logs","cards","payments","exchange","scenarios"]) endpoints.set("/api/"+name,makeHandler(name,db,false,true))
   server = createServer((req,res)=>{
     const handler=endpoints.get(new URL(req.url,"http://localhost").pathname)
     if(!handler){res.statusCode=404;return res.end()}
@@ -34,9 +34,9 @@ async function request(path,{method="GET",cookie,body,headers={}}={}){
 }
 const signup=(name)=>request("/api/auth",{method:"POST",body:{action:"register",email:name+"@example.test",password:"FakePassword123",name}})
 const transfer=(cookie,overrides={})=>request("/api/transfers",{method:"POST",cookie,body:{sourceAccountId:aliceAccount.id,destinationAccountId:aliceRecipient.id,amount:"125.05",idempotencyKey:"first-transfer",description:"QA practice",...overrides}})
-test("the three migrations create actual domain and session tables",async()=>{
+test("the four migrations create actual domain and session tables",async()=>{
   const {rows}=await pg.query("SELECT table_name FROM information_schema.tables WHERE table_schema='public'")
-  assert.equal(rows.length,12)
+  assert.equal(rows.length,14)
 })
 test("private signup, password hashing, cookie, and duplicate rejection",async()=>{
   const bad=await request("/api/auth",{method:"POST",body:{action:"register",email:"real@example.com",password:"FakePassword123",name:"Fake"}})
@@ -115,4 +115,133 @@ test("session logout revokes server authorization",async()=>{
   assert.equal((await request("/api/auth",{method:"DELETE",cookie:alice.cookie})).status,200)
   assert.equal((await request("/api/accounts",{cookie:alice.cookie})).status,401)
   assert.equal((await request("/api/accounts",{cookie:bob.cookie})).status,200)
+})
+
+let payUser, payAccount, payCard, payRecord, exchangeRecord, otherCard
+const post=(path,cookie,body)=>request(path,{method:"POST",cookie,body})
+const cardUpdate=(action, extra={})=>post("/api/cards",payUser.cookie,{action,cardId:payCard.id,...extra})
+const pay=(overrides={})=>post("/api/payments",payUser.cookie,{cardId:payCard.id,merchant:"Test merchant",amount:"25.50",idempotencyKey:"payment-one",...overrides})
+const fx=(overrides={})=>post("/api/exchange",payUser.cookie,{sourceAccountId:payAccount.id,amount:"100.00",idempotencyKey:"fx-one",...overrides})
+const balance=async(currency="EUR")=>(await request("/api/accounts",{cookie:payUser.cookie})).body.data.accounts.find(a=>a.currency===currency)?.balance
+test("CARD-01: create synthetic virtual card; ownership and input validation",async()=>{
+  payUser=await signup("payment-learner")
+  payAccount=(await request("/api/accounts",{cookie:payUser.cookie})).body.data.accounts[0]
+  const created=await post("/api/cards",payUser.cookie,{action:"create",accountId:payAccount.id,limit:"100.00"})
+  assert.equal(created.status,201);payCard=created.body.data
+  assert.match(payCard.last4,/^\d{4}$/);assert.equal(payCard.spending_limit,"100.00000000")
+  const b=await post("/api/cards",bob.cookie,{action:"create",accountId:bobAccount.id,limit:"100.00"})
+  assert.equal(b.status,201);otherCard=b.body.data
+  assert.equal((await post("/api/cards",payUser.cookie,{action:"create",accountId:bobAccount.id,limit:"100.00"})).status,404)
+  assert.equal((await cardUpdate("limit",{limit:"0"})).status,400)
+  assert.equal((await post("/api/cards",payUser.cookie,{action:"freeze",cardId:otherCard.id})).status,404)
+  assert.equal((await request("/api/cards",{cookie:payUser.cookie})).body.data.length,1)
+  assert.equal((await request("/api/cards")).status,401)
+})
+test("CARD-02: freeze prevents purchase; unblock restores it",async()=>{
+  assert.equal((await cardUpdate("freeze")).body.data.status,"FROZEN")
+  assert.equal((await pay()).body.error,"CARD_NOT_ACTIVE")
+  assert.equal(await balance(),"1000.00000000")
+  assert.equal((await cardUpdate("unfreeze")).body.data.status,"ACTIVE")
+})
+test("PAY-01: 201 payment debits once, ledger and audit match",async()=>{
+  const r=await pay();assert.equal(r.status,201);payRecord=r.body.data
+  assert.equal(await balance(),"974.50000000")
+  const cards=(await request("/api/cards",{cookie:payUser.cookie})).body.data
+  assert.equal(cards[0].daily_spent,"25.50000000")
+  const ledger=(await request("/api/transactions",{cookie:payUser.cookie})).body.data.find(x=>x.reference===payRecord.id)
+  assert.equal(ledger.amount,"25.50000000");assert.equal(ledger.direction,"DEBIT")
+  const log=(await request("/api/logs",{cookie:payUser.cookie})).body.data.find(x=>x.entity_id===payRecord.id)
+  assert.equal(log.metadata.requestId,r.headers.get("x-request-id"))
+  assert.equal((await request("/api/payments",{cookie:payUser.cookie})).body.data[0].id,payRecord.id)
+  assert.equal((await request("/api/payments",{cookie:bob.cookie})).body.data.length,0)
+})
+test("PAY-02: replay, conflict, foreign card and decimal boundaries",async()=>{
+  const r=await pay();assert.equal(r.status,200);assert.equal(r.body.data.id,payRecord.id);assert.equal(r.body.data.replayed,true)
+  assert.equal((await pay({amount:"25.51"})).status,409)
+  assert.equal((await pay({cardId:otherCard.id,idempotencyKey:"foreign"})).status,404)
+  for(const amount of ["0","-1","0.001","1e3"])assert.equal((await pay({amount,idempotencyKey:amount})).status,400)
+  assert.equal(await balance(),"974.50000000")
+})
+test("PAY-03: exact limit boundary, insufficient balance rollback and UTC reset",async()=>{
+  assert.equal((await pay({amount:"74.51",idempotencyKey:"over"})).body.error,"DAILY_LIMIT_EXCEEDED")
+  assert.equal((await pay({amount:"74.50",idempotencyKey:"at-limit"})).status,201)
+  assert.equal((await pay({amount:"0.01",idempotencyKey:"after-limit"})).status,409)
+  assert.equal(await balance(),"900.00000000")
+  await cardUpdate("limit",{limit:"2000.00"})
+  assert.equal((await pay({amount:"901.00",idempotencyKey:"insufficient"})).status,409)
+  assert.equal((await request("/api/cards",{cookie:payUser.cookie})).body.data[0].daily_spent,"100.00000000")
+  await pg.query("UPDATE cards SET spending_day=(NOW() AT TIME ZONE 'UTC')::date-1 WHERE id=$1",[payCard.id])
+  assert.equal((await request("/api/cards",{cookie:payUser.cookie})).body.data[0].daily_spent,"0.00000000")
+  assert.equal((await pay({amount:"1.00",idempotencyKey:"new-day"})).status,201)
+  assert.equal((await request("/api/cards",{cookie:payUser.cookie})).body.data[0].daily_spent,"1.00000000")
+})
+test("FAULT-01: isolated one-shot response loss, committed payment recovered by replay",async()=>{
+  const s=await post("/api/scenarios",payUser.cookie,{mode:"PAYMENT_RESPONSE_LOST"})
+  assert.equal(s.status,200);assert.equal((await request("/api/scenarios",{cookie:bob.cookie})).body.data.mode,"NONE")
+  const r=await pay({amount:"10.00",idempotencyKey:"lost"})
+  assert.equal(r.status,503);assert.equal(r.body.error,"SIMULATED_RESPONSE_LOST")
+  assert.equal(await balance(),"889.00000000")
+  const log=(await request("/api/logs",{cookie:payUser.cookie})).body.data.find(x=>x.metadata.requestId===r.headers.get("x-request-id"))
+  assert.equal(log.metadata.simulatedResponseLoss,true)
+  assert.equal((await request("/api/scenarios",{cookie:payUser.cookie})).body.data.mode,"NONE")
+  const replay=await pay({amount:"10.00",idempotencyKey:"lost"})
+  assert.equal(replay.status,200);assert.equal(replay.body.data.replayed,true)
+  assert.equal(await balance(),"889.00000000")
+})
+test("FX-01: fixed quote, exact fee and conversion, dual ledger",async()=>{
+  const quote=(await request("/api/exchange",{cookie:payUser.cookie})).body.data.quote
+  assert.equal(quote.rate,"1.1000000000");assert.equal(quote.fee_rate,"0.01000000")
+  assert.equal((await fx({sourceAccountId:bobAccount.id})).status,404)
+  const r=await fx();assert.equal(r.status,201);exchangeRecord=r.body.data
+  assert.equal(exchangeRecord.fee,"1.00000000");assert.equal(exchangeRecord.received,"108.90000000")
+  assert.equal(await balance(),"789.00000000");assert.equal(await balance("USD"),"108.90000000")
+  const rows=(await request("/api/transactions",{cookie:payUser.cookie})).body.data.filter(t=>t.reference===exchangeRecord.id)
+  assert.deepEqual(rows.map(t=>t.direction).sort(),["CREDIT","DEBIT"])
+  assert.equal((await request("/api/exchange",{cookie:bob.cookie})).body.data.history.length,0)
+})
+test("FX-02: replay and conflicting key, insufficient balance cannot credit destination",async()=>{
+  const r=await fx();assert.equal(r.status,200);assert.equal(r.body.data.id,exchangeRecord.id)
+  assert.equal((await fx({amount:"101.00"})).status,409)
+  assert.equal((await fx({amount:"790.00",idempotencyKey:"over"})).status,409)
+  assert.equal(await balance(),"789.00000000");assert.equal(await balance("USD"),"108.90000000")
+  assert.equal((await request("/api/exchange",{cookie:payUser.cookie})).body.data.history.length,1)
+})
+test("FAULT-02: default deployed handler blocks scenario activation",async()=>{
+  const handler=makeHandler("scenarios",{query:(sql,params)=>pg.query(sql,params),transaction:fn=>pg.transaction(tx=>fn(tx))},false)
+  endpoints.set("/api/scenarios",handler)
+  assert.equal((await post("/api/scenarios",payUser.cookie,{mode:"PAYMENT_RESPONSE_LOST"})).status,404)
+})
+
+test("PAY-04: audit failure rolls back balance, payment and daily limit",async()=>{
+  const before=await balance(), cardsBefore=(await request("/api/cards",{cookie:payUser.cookie})).body.data[0].daily_spent
+  await pg.exec("CREATE FUNCTION fail_payment_audit() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'payment audit rollback'; END $$; CREATE TRIGGER fail_payment_audit BEFORE INSERT ON audit_log FOR EACH ROW EXECUTE FUNCTION fail_payment_audit()")
+  try{
+    assert.equal((await pay({amount:"1.00",idempotencyKey:"pay-rollback"})).status,503)
+    assert.equal(await balance(),before)
+    assert.equal((await request("/api/cards",{cookie:payUser.cookie})).body.data[0].daily_spent,cardsBefore)
+    assert.equal((await pg.query("SELECT count(*)::int n FROM payments WHERE idempotency_key LIKE '%:pay-rollback'")).rows[0].n,0)
+  }finally{await pg.exec("DROP TRIGGER fail_payment_audit ON audit_log; DROP FUNCTION fail_payment_audit()")}
+})
+test("FX-03: failed exchange cannot create ledger rows or partial credit",async()=>{
+  const before=await balance(), usd=await balance("USD")
+  await pg.exec("CREATE FUNCTION fail_fx_audit() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'exchange audit rollback'; END $$; CREATE TRIGGER fail_fx_audit BEFORE INSERT ON audit_log FOR EACH ROW EXECUTE FUNCTION fail_fx_audit()")
+  try{
+    assert.equal((await fx({amount:"1.00",idempotencyKey:"fx-rollback"})).status,503)
+    assert.equal(await balance(),before);assert.equal(await balance("USD"),usd)
+    assert.equal((await request("/api/exchange",{cookie:payUser.cookie})).body.data.history.length,1)
+  }finally{await pg.exec("DROP TRIGGER fail_fx_audit ON audit_log; DROP FUNCTION fail_fx_audit()")}
+})
+test("AUTH-02: hosted preview registration is disabled unless explicitly enabled",async()=>{
+  const env=process.env.VERCEL_ENV,sign=process.env.FINTEST_ENABLE_PUBLIC_SIGNUP
+  process.env.VERCEL_ENV="preview";delete process.env.FINTEST_ENABLE_PUBLIC_SIGNUP
+  try{const r=await signup("blocked-preview");assert.equal(r.status,403);assert.equal(r.body.error,"PUBLIC_SIGNUP_DISABLED")}
+  finally{if(env===undefined)delete process.env.VERCEL_ENV;else process.env.VERCEL_ENV=env;if(sign===undefined)delete process.env.FINTEST_ENABLE_PUBLIC_SIGNUP;else process.env.FINTEST_ENABLE_PUBLIC_SIGNUP=sign}
+})
+test("API-01: OpenAPI exposes every implemented banking route and local incident contract",async()=>{
+  const s=JSON.parse(await readFile(new URL("../public/openapi.json",import.meta.url),"utf8"))
+  for(const route of endpoints.keys())assert.ok(s.paths[route],route)
+  for(const route of ["cards","payments","exchange","scenarios"]){
+    assert.ok(s.paths["/api/"+route].get.responses[200])
+    assert.ok(s.paths["/api/"+route].post.requestBody.content["application/json"].schema.$ref)
+  }
 })

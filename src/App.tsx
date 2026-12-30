@@ -20,19 +20,13 @@ import {
 import { LiveApiPlayground } from "./features/lab/ApiPlayground"
 import { api, type User } from "./features/lab/client"
 
-const CardsPage = lazy(() =>
-  import("./pages/Banking").then((module) => ({ default: module.CardsPage })),
-)
-const ExchangePage = lazy(() =>
-  import("./pages/Banking").then((module) => ({
-    default: module.ExchangePage,
-  })),
-)
-const PaymentsPage = lazy(() =>
-  import("./pages/Banking").then((module) => ({
-    default: module.PaymentsPage,
-  })),
-)
+import {
+  LiveCards,
+  LivePayments,
+  LiveExchange,
+  AgentQA,
+} from "./features/lab/PaymentPages"
+
 const BugsPage = lazy(() =>
   import("./pages/Quality").then((module) => ({ default: module.BugsPage })),
 )
@@ -78,6 +72,7 @@ const pageIds: PageId[] = [
   "environments",
   "reports",
   "logs",
+  "agent-qa",
 ]
 
 function isPageId(value: string): value is PageId {
@@ -208,9 +203,9 @@ export default function App() {
     accounts: <LiveAccounts onTransfer={() => setPage("transfer")} />,
     activity: <LiveTransactions />,
     transfer: <LiveTransfer />,
-    cards: <CardsPage />,
-    payments: <PaymentsPage />,
-    exchange: <ExchangePage />,
+    cards: <LiveCards />,
+    payments: <LivePayments />,
+    exchange: <LiveExchange />,
     "qa-dashboard": <QADashboard />,
     requirements: <WorkspaceList kind="requirements" />,
     "test-cases": <WorkspaceList kind="test-cases" />,
@@ -221,6 +216,7 @@ export default function App() {
     environments: <EnvironmentsPage />,
     reports: <ReportsPage />,
     logs: <LiveLogs />,
+    "agent-qa": <AgentQA />,
   }
 
   return (
@@ -241,6 +237,10 @@ export default function App() {
           "accounts",
           "activity",
           "transfer",
+          "cards",
+          "payments",
+          "exchange",
+          "agent-qa",
           "api",
           "logs",
         ].includes(page) && (

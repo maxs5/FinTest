@@ -72,9 +72,9 @@ export default function AuthPage({
           </p>
           <div className="mt-10 grid grid-cols-3 gap-3">
             {[
-              ["92%", "Release confidence"],
-              ["258", "Tests executed"],
-              ["0", "Critical incidents"],
+              ["API", "Real HTTP"],
+              ["SQL", "Synthetic data"],
+              ["QA", "Practice workspace"],
             ].map(([value, label]) => (
               <div
                 key={label}

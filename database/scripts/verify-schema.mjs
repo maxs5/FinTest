@@ -12,6 +12,8 @@ const requiredTables = [
   "audit_log",
   "lab_sessions",
   "lab_recipients",
+  "lab_exchanges",
+  "lab_scenarios",
 ]
 
 function requireDatabaseUrl() {
@@ -64,7 +66,7 @@ async function verifySchema() {
         WHERE id = ANY($1::text[])
         ORDER BY id
       `,
-      [["0001_create_schema_migrations", "0002_create_fintech_schema", "0003_create_lab_sessions"]],
+      [["0001_create_schema_migrations", "0002_create_fintech_schema", "0003_create_lab_sessions","0004_create_payment_exchange_lab"]],
     )
 
     const appliedMigrations = new Set(
@@ -74,6 +76,7 @@ async function verifySchema() {
       "0001_create_schema_migrations",
       "0002_create_fintech_schema",
       "0003_create_lab_sessions",
+      "0004_create_payment_exchange_lab",
     ]
     const missingMigrations = requiredMigrations.filter(
       (migration) => !appliedMigrations.has(migration),
@@ -86,7 +89,7 @@ async function verifySchema() {
     }
 
     console.log(
-      `Schema verification passed: ${requiredTables.length} fintech tables and migrations 0001-0003 are present.`,
+      `Schema verification passed: ${requiredTables.length} fintech tables and migrations 0001-0004 are present.`,
     )
   } finally {
     client.release()

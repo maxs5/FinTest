@@ -17,7 +17,7 @@ import {
   type Transfer,
 } from "./client"
 
-function useRead<T>(path: string) {
+export function useRead<T>(path: string) {
   const [data, setData] = useState<T | null>(null)
   const [error, setError] = useState("")
   const [loading, setLoading] = useState(true)
@@ -37,7 +37,7 @@ function useRead<T>(path: string) {
   }, [reload])
   return { data, error, loading, reload }
 }
-function ErrorText({ message }: { message: string }) {
+export function ErrorText({ message }: { message: string }) {
   return message ? (
     <p
       role="alert"
@@ -126,7 +126,8 @@ export function LiveTransfer() {
   const [pending, setPending] = useState(false)
   const inFlight = useRef(false)
   const key = useRef(crypto.randomUUID())
-  const src = source || data?.accounts[0]?.id || ""
+  const src =
+    source || data?.accounts.find((a) => a.currency === "EUR")?.id || ""
   const dst = destination || data?.recipients[0]?.id || ""
   function resetKey() {
     key.current = crypto.randomUUID()
@@ -182,11 +183,13 @@ export function LiveTransfer() {
                   resetKey()
                 }}
               >
-                {data?.accounts.map((a) => (
-                  <option key={a.id} value={a.id}>
-                    {money(a.available_balance, a.currency)} available
-                  </option>
-                ))}
+                {data?.accounts
+                  .filter((a) => a.currency === "EUR")
+                  .map((a) => (
+                    <option key={a.id} value={a.id}>
+                      {money(a.available_balance, a.currency)} available
+                    </option>
+                  ))}
               </select>
             </Field>
             <Field label="Recipient">

@@ -120,3 +120,9 @@ QA workspace functions continue in later stages. The remote application needs
 its own database, release and live browser acceptance checks.
 
 Production registration is disabled by default (FINTEST_ENABLE_PUBLIC_SIGNUP=false). Leave it disabled until public rate limiting and retention are implemented and reviewed.
+
+### Stage 2: cards, payments, exchange, and QA agents
+
+Virtual cards, freeze/unfreeze and limits, payments with idempotent retry, and fixed EUR→USD exchange now use the real backend. Migration 0004 creates learner-scoped exchange records and local incident state. The one-shot payment response-loss scenario is available **only** in `pnpm lab:local` and in the disposable test runner, not in hosted Vercel.
+
+Agent interface: `pnpm --silent qa:agent list`, `pnpm --silent qa:agent run regression`. The JSON report comes from executed Node tests, not an AI-generated summary. See [agent QA workflow](docs/qa-agent-workflow.md) for roles, requirements, and safe execution. External LLM orchestration is a subsequent stage. Hosted registration defaults to disabled, including Preview; enable it only after a separate QA database has been verified. Browser smoke: install Chromium with `pnpm exec playwright install chromium`, build, then `pnpm --silent qa:agent run browser` or `pnpm test:e2e`. Its local web server is fresh and disposable.

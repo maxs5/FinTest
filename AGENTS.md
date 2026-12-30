@@ -39,3 +39,9 @@ This project uses **Tailwind CSS v4** through the `@tailwindcss/vite` plugin con
 - Use double quotes for strings containing apostrophes (`"We're here to help"`), or escape them in single-quoted strings. An unescaped apostrophe in a single-quoted string breaks the build.
 - Ensure JSX tags are closed and braces are balanced.
 - Export components as default exports.
+
+## FinTest QA agent policy
+Read docs/qa-agent-workflow.md and public/openapi.json before adding tests.
+Only synthetic data. Execute regression with `pnpm --silent qa:agent run regression`.
+Record actual evidence, do not invent results or relax assertions. Never access production databases from tests,
+never merge or deploy without approval. Use separate branches, local disposable fixture, and preserve existing scope.

@@ -29,7 +29,7 @@ import {
 import { useState, type ReactNode } from "react"
 import { IconButton } from "./ui"
 
-export type PageId = "overview" | "accounts" | "activity" | "transfer" | "cards" | "payments" | "exchange" | "qa-dashboard" | "requirements" | "test-cases" | "test-runs" | "bugs" | "releases" | "api" | "environments" | "reports" | "logs"
+export type PageId = "overview" | "accounts" | "activity" | "transfer" | "cards" | "payments" | "exchange" | "qa-dashboard" | "requirements" | "test-cases" | "test-runs" | "bugs" | "releases" | "api" | "environments" | "reports" | "logs" | "agent-qa"
 
 type NavItem = {
   id: PageId
@@ -55,6 +55,7 @@ const qaNav: NavItem[] = [
   { id: "bugs", label: "Bugs", icon: Bug },
   { id: "releases", label: "Releases", icon: Rocket },
   { id: "api", label: "API playground", icon: Code2 },
+  { id: "agent-qa", label: "Automation & agents", icon: ShieldCheck },
   { id: "logs", label: "Audit logs", icon: ServerIcon },
   { id: "environments", label: "Environments", icon: Globe2 },
   { id: "reports", label: "Reports", icon: Boxes },
@@ -108,11 +109,6 @@ function NavGroup({
           >
             <Icon size={18} strokeWidth={active === id ? 2.4 : 1.8} />
             <span className="flex-1">{label}</span>
-            {id === "bugs" && (
-              <span className="rounded-full bg-danger px-2 py-0.5 text-[10px] font-bold text-white">
-                5
-              </span>
-            )}
           </button>
         ))}
       </nav>

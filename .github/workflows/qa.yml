@@ -20,4 +20,23 @@ jobs:
       - run: corepack enable
       - run: pnpm install --frozen-lockfile --ignore-scripts
       - run: pnpm build
-      - run: pnpm test
+      - name: Run agent-readable regression
+        run: node scripts/qa-agent.mjs run regression > qa-report.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: qa-regression-report
+          path: qa-report.json
+          if-no-files-found: ignore
+      - name: Install browser
+        run: pnpm exec playwright install --with-deps chromium
+      - name: Browser E2E
+        run: node scripts/qa-agent.mjs run browser > qa-browser-report.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: browser-test-results
+          path: |
+            test-results/
+            qa-browser-report.json
+          if-no-files-found: ignore

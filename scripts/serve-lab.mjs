@@ -9,11 +9,11 @@ import { makeHandler } from "../server/http.ts"
 
 const pg = new PGlite({extensions:{pgcrypto}})
 await pg.waitReady
-for(const name of ["0001_create_schema_migrations","0002_create_fintech_schema","0003_create_lab_sessions"]){
+for(const name of ["0001_create_schema_migrations","0002_create_fintech_schema","0003_create_lab_sessions","0004_create_payment_exchange_lab"]){
   await pg.exec(await readFile(new URL("../database/migrations/"+name+".sql",import.meta.url),"utf8"))
 }
 const db={query:(sql,params)=>pg.query(sql,params),transaction:fn=>pg.transaction(tx=>fn(tx))}
-const routes=new Map(["auth","accounts","transactions","transfers","logs"].map(name=>["/api/"+name,makeHandler(name,db,false)]))
+const routes=new Map(["auth","accounts","transactions","transfers","logs","cards","payments","exchange","scenarios"].map(name=>["/api/"+name,makeHandler(name,db,false,true)]))
 const root=resolve(fileURLToPath(new URL("../dist",import.meta.url)))
 await stat(root+"/index.html")
 const types={".html":"text/html; charset=utf-8",".js":"text/javascript; charset=utf-8",".css":"text/css; charset=utf-8",".json":"application/json",".svg":"image/svg+xml",".png":"image/png",".ico":"image/x-icon"}

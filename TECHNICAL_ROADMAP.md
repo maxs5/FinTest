@@ -189,3 +189,7 @@ Apply and verify the Stage 10 schema against Neon, then proceed to Stage 11 — 
 The new work is not a confirmed Vercel/Neon deployment. Do not claim the old
 static pages are functional just because they render. The first transfer path
 must pass HTTP, database and browser checks before promoting it.
+
+### Stage 2 — synthetic cards, payments, FX and agent-first QA
+
+Implemented in the feature branch: real API/UI, user-scoped records, exact decimal calculations, UTC spending limit, replay protection, audit and ledger linkage; isolated one-shot payment response loss; executable agent catalog and JSON regression report. No production migrations or data changes. First Playwright UI smoke and CI artifacts added. Next: expanded UI automation, isolated QA deployments, persisted QA workspace and safe agent interfaces. Hosted AI orchestration and MCP are not yet connected.

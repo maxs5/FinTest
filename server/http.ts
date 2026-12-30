@@ -7,7 +7,9 @@ import {
   type Row,
 } from "./lab-service.ts"
 
-type Endpoint = "auth" | "accounts" | "transactions" | "transfers" | "logs"
+import { createPaymentService } from "./payment-service.ts"
+
+export type Endpoint = "auth" | "accounts" | "transactions" | "transfers" | "logs" | "cards" | "payments" | "exchange" | "scenarios"
 type ParsedRequest = IncomingMessage & { body?: unknown }
 const cookieName = "fintest_session"
 function sessionToken(req: IncomingMessage) {
@@ -60,8 +62,14 @@ export function makeHandler(
   endpoint: Endpoint,
   db: Database,
   secure = process.env.VERCEL === "1",
+  allowFaults = false,
 ) {
   const service = createLabService(db)
+  const paymentService = createPaymentService(db)
+  const faults =
+    allowFaults &&
+    process.env.VERCEL !== "1" &&
+    process.env.VERCEL_ENV !== "production"
   return async function handler(req: IncomingMessage, res: ServerResponse) {
     const requestId = randomUUID()
     res.setHeader("Content-Type", "application/json; charset=utf-8")
@@ -78,7 +86,9 @@ export function makeHandler(
           ? ["GET", "POST", "DELETE"]
           : endpoint === "transfers"
             ? ["POST"]
-            : ["GET"]
+            : ["cards", "payments", "exchange", "scenarios"].includes(endpoint)
+              ? ["GET", "POST"]
+              : ["GET"]
       if (!allowed.includes(method)) {
         res.setHeader("Allow", allowed.join(", "))
         throw new LabError(405, "METHOD_NOT_ALLOWED")
@@ -97,7 +107,7 @@ export function makeHandler(
             throw new LabError(400, "INVALID_ACTION")
           if (
             input.action === "register" &&
-            process.env.VERCEL_ENV === "production" &&
+            (process.env.VERCEL === "1" || Boolean(process.env.VERCEL_ENV)) &&
             process.env.FINTEST_ENABLE_PUBLIC_SIGNUP !== "true"
           )
             throw new LabError(403, "PUBLIC_SIGNUP_DISABLED")
@@ -139,6 +149,61 @@ export function makeHandler(
           data: await service.logs(user.id),
           meta: { requestId },
         })
+      if (endpoint === "cards") {
+        if (method === "GET")
+          return send(200, {
+            data: await paymentService.cards(user.id),
+            meta: { requestId },
+          })
+        const input = await body(req)
+        return send(input.action === "create" ? 201 : 200, {
+          data: await paymentService.card(user.id, input, requestId),
+          meta: { requestId },
+        })
+      }
+      if (endpoint === "payments") {
+        if (method === "GET")
+          return send(200, {
+            data: await paymentService.payments(user.id),
+            meta: { requestId },
+          })
+        const result = await paymentService.payment(
+          user.id,
+          await body(req),
+          requestId,
+          faults,
+        )
+        return send(result.replayed ? 200 : 201, {
+          data: result,
+          meta: { requestId },
+        })
+      }
+      if (endpoint === "exchange") {
+        if (method === "GET")
+          return send(200, {
+            data: await paymentService.exchanges(user.id),
+            meta: { requestId },
+          })
+        const result = await paymentService.exchange(
+          user.id,
+          await body(req),
+          requestId,
+        )
+        return send(result.replayed ? 200 : 201, {
+          data: result,
+          meta: { requestId },
+        })
+      }
+      if (endpoint === "scenarios") {
+        if (!faults) throw new LabError(404, "SCENARIOS_LOCAL_ONLY")
+        const input = method === "POST" ? await body(req) : undefined
+        if (method === "POST" && input?.mode === undefined)
+          throw new LabError(400, "INVALID_SCENARIO")
+        return send(200, {
+          data: await paymentService.scenario(user.id, input?.mode),
+          meta: { requestId },
+        })
+      }
       const result = await service.transfer(user.id, await body(req), requestId)
       return send(result.replayed ? 200 : 201, {
         data: result,

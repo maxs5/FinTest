@@ -22,3 +22,9 @@ logs/
 # beside it.
 /.plugins/
 /.opencode-skills/
+
+# Disposable browser test output
+test-results/
+playwright-report/
+qa-report.json
+qa-browser-report.json
