@@ -6,7 +6,7 @@ import { Pool } from "@neondatabase/serverless"
 
 const rootDirectory = fileURLToPath(new URL("../..", import.meta.url))
 const migrationsDirectory = join(rootDirectory, "database", "migrations")
-const migrationPattern = /^(\d{4})_([a-z0-9-]+)\.sql$/
+const migrationPattern = /^(\d{4})_([a-z0-9_-]+)\.sql$/
 const migrationLockName = "fintest:database:migrations"
 
 function requireDatabaseUrl() {

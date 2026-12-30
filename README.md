@@ -90,3 +90,33 @@ See TECHNICAL_ROADMAP.md for the authoritative development state and next action
 React UI → API → service → repository → PostgreSQL → dashboard
 
 It starts only after the foundation stages have been verified.
+
+## First working vertical slice (local development)
+
+A private synthetic learner can register with a fictional email ending in .test,
+sign in/out, see a seeded EUR account and an assigned recipient, send an atomic
+transfer, check the ledger and inspect the audit request ID. The API Playground
+uses real HTTP requests, and /openapi.json is importable into Postman.
+Other navigation sections retain their existing design previews and are labeled.
+
+Run the free disposable local sandbox (no Neon credential required):
+
+```sh
+pnpm install --frozen-lockfile --ignore-scripts
+pnpm build
+pnpm test
+pnpm lab:local
+```
+
+Open http://127.0.0.1:4173 after the local lab starts. The local database is
+in-memory PostgreSQL (PGlite); restarting resets it. Only invented training data
+belongs here. Do not use real passwords, bank data or real funds.
+
+Before deploying to an authenticated QA preview, confirm the exact Neon
+environment and migration checksums, review signup abuse prevention/rate limits,
+and run migrations explicitly there. No production migration or deployment is
+part of the local verification. Login/password recovery and other banking and
+QA workspace functions continue in later stages. The remote application needs
+its own database, release and live browser acceptance checks.
+
+Production registration is disabled by default (FINTEST_ENABLE_PUBLIC_SIGNUP=false). Leave it disabled until public rate limiting and retention are implemented and reviewed.

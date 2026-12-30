@@ -1,0 +1,42 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "FinTest training API",
+    "version": "0.1.0",
+    "description": "Synthetic banking lab. Use invented .test credentials only. Register, store the session cookie, read accounts and recipient IDs, then submit a transfer."
+  },
+  "servers": [{"url": "/"}],
+  "components": {
+    "securitySchemes": {"session": {"type": "apiKey", "in": "cookie", "name": "fintest_session"}},
+    "schemas": {
+      "Error": {"type":"object","required":["error","meta"],"properties":{"error":{"type":"string"},"meta":{"type":"object","properties":{"requestId":{"type":"string","format":"uuid"}}}}},
+      "TransferInput": {
+        "type": "object",
+        "required": ["sourceAccountId", "destinationAccountId", "amount", "idempotencyKey"],
+        "properties": {
+          "sourceAccountId":{"type":"string","format":"uuid"},
+          "destinationAccountId":{"type":"string","format":"uuid"},
+          "amount":{"type":"string","pattern":"^(?:0|[1-9][0-9]{0,9})(?:\\.[0-9]{1,2})?$","example":"125.05","description":"Positive EUR decimal string, at most two fractional digits"},
+          "idempotencyKey":{"type":"string","minLength":1,"maxLength":100},
+          "description":{"type":"string","maxLength":200}
+        }
+      }
+    },
+    "responses":{"Unauthorized":{"description":"No valid session","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Error"}}}}}
+  },
+  "paths": {
+    "/api/auth": {
+      "post": {
+        "summary":"Register or sign in to a private practice workspace",
+        "requestBody":{"required":true,"content":{"application/json":{"schema":{"type":"object","required":["action","email","password"],"properties":{"action":{"enum":["register","login"]},"email":{"type":"string","example":"learner@example.test"},"password":{"type":"string","minLength":8,"maxLength":128},"name":{"type":"string","description":"Required for registration"}}}}}},
+        "responses":{"201":{"description":"Training workspace and session created"},"200":{"description":"Signed in; session cookie set"},"400":{"description":"Invalid synthetic credentials or name"},"401":{"description":"Invalid credentials"},"409":{"description":"Account already exists"},"503":{"description":"Database unavailable"}}
+      },
+      "get":{"summary":"Read current session","security":[{"session":[]}],"responses":{"200":{"description":"Current synthetic user"},"401":{"$ref":"#/components/responses/Unauthorized"}}},
+      "delete":{"summary":"Revoke the session","responses":{"200":{"description":"Signed out"}}}
+    },
+    "/api/accounts":{"get":{"summary":"Own test accounts and assigned recipient","security":[{"session":[]}],"responses":{"200":{"description":"Actual account balances and permitted recipient IDs"},"401":{"$ref":"#/components/responses/Unauthorized"}}}},
+    "/api/transactions":{"get":{"summary":"Own account ledger, latest 100 rows","security":[{"session":[]}],"responses":{"200":{"description":"Actual persisted transaction entries"},"401":{"$ref":"#/components/responses/Unauthorized"}}}},
+    "/api/logs":{"get":{"summary":"Own audit events, latest 100 rows","security":[{"session":[]}],"responses":{"200":{"description":"Actual persisted audit events"},"401":{"$ref":"#/components/responses/Unauthorized"}}}},
+    "/api/transfers":{"post":{"summary":"Send a synthetic EUR transfer","security":[{"session":[]}],"requestBody":{"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/TransferInput"}}}},"responses":{"201":{"description":"Transfer completed, debit and credit committed"},"200":{"description":"Identical idempotent replay, no second debit"},"400":{"description":"Invalid amount, IDs or currency"},"401":{"$ref":"#/components/responses/Unauthorized"},"404":{"description":"Account absent or outside this training workspace"},"409":{"description":"Insufficient funds, inactive account or idempotency conflict"},"503":{"description":"Database or operation unavailable; no partial transfer"}}}}
+  }
+}

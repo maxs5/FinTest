@@ -19,6 +19,7 @@ import {
   Search,
   Send,
   Settings,
+  Server as ServerIcon,
   ShieldCheck,
   TestTube2,
   WalletCards,
@@ -28,7 +29,7 @@ import {
 import { useState, type ReactNode } from "react"
 import { IconButton } from "./ui"
 
-export type PageId = "overview" | "accounts" | "activity" | "transfer" | "cards" | "payments" | "exchange" | "qa-dashboard" | "requirements" | "test-cases" | "test-runs" | "bugs" | "releases" | "api" | "environments" | "reports"
+export type PageId = "overview" | "accounts" | "activity" | "transfer" | "cards" | "payments" | "exchange" | "qa-dashboard" | "requirements" | "test-cases" | "test-runs" | "bugs" | "releases" | "api" | "environments" | "reports" | "logs"
 
 type NavItem = {
   id: PageId
@@ -54,6 +55,7 @@ const qaNav: NavItem[] = [
   { id: "bugs", label: "Bugs", icon: Bug },
   { id: "releases", label: "Releases", icon: Rocket },
   { id: "api", label: "API playground", icon: Code2 },
+  { id: "logs", label: "Audit logs", icon: ServerIcon },
   { id: "environments", label: "Environments", icon: Globe2 },
   { id: "reports", label: "Reports", icon: Boxes },
 ]
@@ -122,11 +124,13 @@ export function AppShell({
   active,
   onSelect,
   onSignOut,
+  userName,
   children,
 }: {
   active: PageId
   onSelect: (id: PageId) => void
   onSignOut: () => void
+  userName: string
   children: ReactNode
 }) {
   const [mobileOpen, setMobileOpen] = useState(false)
@@ -186,13 +190,13 @@ export function AppShell({
           className="mt-auto flex items-center gap-3 rounded-xl border border-white/10 p-2 text-left transition hover:bg-white/5"
         >
           <div className="grid size-9 place-items-center rounded-lg bg-purple-soft font-display text-xs font-bold text-purple">
-            AL
+            {userName.slice(0, 2).toUpperCase()}
           </div>
           <div className="min-w-0 flex-1">
             <p className="truncate text-xs font-semibold text-white">
-              Alex Lewis
+              {userName}
             </p>
-            <p className="truncate text-[10px] text-sidebar-muted">QA Lead</p>
+            <p className="truncate text-[10px] text-sidebar-muted">Sign out</p>
           </div>
           <Settings size={16} className="text-sidebar-muted" />
         </button>
@@ -229,7 +233,7 @@ export function AppShell({
           <div className="ml-auto flex items-center gap-2">
             <div className="hidden items-center gap-2 rounded-full bg-success-soft px-3 py-2 text-xs font-bold text-success sm:flex">
               <span className="size-1.5 rounded-full bg-success" />
-              All systems operational
+              Training environment
             </div>
             <IconButton label="Notifications" className="relative">
               <Bell size={18} />

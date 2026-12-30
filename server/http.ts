@@ -1,0 +1,158 @@
+import { randomUUID } from "node:crypto"
+import type { IncomingMessage, ServerResponse } from "node:http"
+import {
+  createLabService,
+  LabError,
+  type Database,
+  type Row,
+} from "./lab-service.ts"
+
+type Endpoint = "auth" | "accounts" | "transactions" | "transfers" | "logs"
+type ParsedRequest = IncomingMessage & { body?: unknown }
+const cookieName = "fintest_session"
+function sessionToken(req: IncomingMessage) {
+  return (
+    (req.headers.cookie ?? "")
+      .split(";")
+      .map((c) => c.trim())
+      .find((c) => c.startsWith(cookieName + "="))
+      ?.slice(cookieName.length + 1) ?? ""
+  )
+}
+function cookie(token: string, secure: boolean, maxAge: number) {
+  return `${cookieName}=${token}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${maxAge}${
+    secure ? "; Secure" : ""
+  }`
+}
+async function body(req: ParsedRequest): Promise<Row> {
+  if (!req.headers["content-type"]?.startsWith("application/json"))
+    throw new LabError(415, "JSON_REQUIRED")
+  let value = req.body
+  if (value === undefined) {
+    let raw = ""
+    for await (const chunk of req) {
+      raw += String(chunk)
+      if (raw.length > 8192) throw new LabError(413, "BODY_TOO_LARGE")
+    }
+    try {
+      value = JSON.parse(raw)
+    } catch {
+      throw new LabError(400, "INVALID_JSON")
+    }
+  } else if (typeof value === "string") {
+    try {
+      value = JSON.parse(value)
+    } catch {
+      throw new LabError(400, "INVALID_JSON")
+    }
+  }
+  if (
+    !value ||
+    typeof value !== "object" ||
+    Array.isArray(value) ||
+    JSON.stringify(value).length > 8192
+  )
+    throw new LabError(400, "INVALID_JSON")
+  return value as Row
+}
+
+export function makeHandler(
+  endpoint: Endpoint,
+  db: Database,
+  secure = process.env.VERCEL === "1",
+) {
+  const service = createLabService(db)
+  return async function handler(req: IncomingMessage, res: ServerResponse) {
+    const requestId = randomUUID()
+    res.setHeader("Content-Type", "application/json; charset=utf-8")
+    res.setHeader("Cache-Control", "no-store")
+    res.setHeader("X-Request-ID", requestId)
+    const send = (status: number, data: unknown) => {
+      res.statusCode = status
+      res.end(JSON.stringify(data))
+    }
+    try {
+      const method = req.method ?? "GET"
+      const allowed =
+        endpoint === "auth"
+          ? ["GET", "POST", "DELETE"]
+          : endpoint === "transfers"
+            ? ["POST"]
+            : ["GET"]
+      if (!allowed.includes(method)) {
+        res.setHeader("Allow", allowed.join(", "))
+        throw new LabError(405, "METHOD_NOT_ALLOWED")
+      }
+      if (
+        method !== "GET" &&
+        req.headers.origin &&
+        new URL(req.headers.origin).host !== req.headers.host
+      )
+        throw new LabError(403, "ORIGIN_NOT_ALLOWED")
+      const token = sessionToken(req)
+      if (endpoint === "auth") {
+        if (method === "POST") {
+          const input = await body(req)
+          if (input.action !== "register" && input.action !== "login")
+            throw new LabError(400, "INVALID_ACTION")
+          if (
+            input.action === "register" &&
+            process.env.VERCEL_ENV === "production" &&
+            process.env.FINTEST_ENABLE_PUBLIC_SIGNUP !== "true"
+          )
+            throw new LabError(403, "PUBLIC_SIGNUP_DISABLED")
+          const result = await (input.action === "register"
+            ? service.register(input)
+            : service.login(input))
+          res.setHeader(
+            "Set-Cookie",
+            cookie(result.token, secure, 12 * 60 * 60),
+          )
+          return send(input.action === "register" ? 201 : 200, {
+            data: result.user,
+            meta: { requestId },
+          })
+        }
+        if (method === "DELETE") {
+          await service.logout(token)
+          res.setHeader("Set-Cookie", cookie("", secure, 0))
+          return send(200, { data: { signedOut: true }, meta: { requestId } })
+        }
+        return send(200, {
+          data: await service.session(token),
+          meta: { requestId },
+        })
+      }
+      const user = await service.session(token)
+      if (endpoint === "accounts")
+        return send(200, {
+          data: await service.accounts(user.id),
+          meta: { requestId },
+        })
+      if (endpoint === "transactions")
+        return send(200, {
+          data: await service.transactions(user.id),
+          meta: { requestId },
+        })
+      if (endpoint === "logs")
+        return send(200, {
+          data: await service.logs(user.id),
+          meta: { requestId },
+        })
+      const result = await service.transfer(user.id, await body(req), requestId)
+      return send(result.replayed ? 200 : 201, {
+        data: result,
+        meta: { requestId },
+      })
+    } catch (error) {
+      if (error instanceof LabError)
+        return send(error.status, { error: error.code, meta: { requestId } })
+      console.error("FinTest request failed", {
+        requestId,
+        endpoint,
+        code: (error as { code?: string }).code ?? "INTERNAL_ERROR",
+      })
+      return send(503, { error: "SERVICE_UNAVAILABLE", meta: { requestId } })
+    }
+  }
+}

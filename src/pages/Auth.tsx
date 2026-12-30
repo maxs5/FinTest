@@ -8,12 +8,38 @@ import {
 } from "lucide-react"
 import { useState, type FormEvent } from "react"
 import { Button, Field, inputClass } from "../components/ui"
+import { api, type User } from "../features/lab/client"
 
-export default function AuthPage({ onLogin }: { onLogin: () => void }) {
+export default function AuthPage({
+  onLogin,
+}: {
+  onLogin: (user: User) => void
+}) {
   const [mode, setMode] = useState<"login" | "register">("login")
-  const submit = (event: FormEvent) => {
+  const [error, setError] = useState("")
+  const [pending, setPending] = useState(false)
+  const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
-    onLogin()
+    const form = new FormData(event.currentTarget)
+    setPending(true)
+    setError("")
+    try {
+      onLogin(
+        await api<User>("/api/auth", {
+          method: "POST",
+          body: JSON.stringify({
+            action: mode,
+            email: form.get("email"),
+            password: form.get("password"),
+            name: form.get("name"),
+          }),
+        }),
+      )
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Authentication failed")
+    } finally {
+      setPending(false)
+    }
   }
   return (
     <div className="grid min-h-screen bg-canvas/70 lg:grid-cols-[1.05fr_0.95fr]">
@@ -101,21 +127,28 @@ export default function AuthPage({ onLogin }: { onLogin: () => void }) {
             </h2>
             <p className="mt-2 text-sm leading-6 text-muted">
               {mode === "login"
-                ? "Use the demo account to explore the complete experience."
+                ? "Use your synthetic .test email and a practice password."
                 : "Your safe, synthetic banking environment is ready in seconds."}
             </p>
           </div>
           <form className="mt-8 space-y-5" onSubmit={submit}>
             {mode === "register" && (
               <Field label="Full name">
-                <input className={inputClass} placeholder="Alex Lewis" />
+                <input
+                  className={inputClass}
+                  name="name"
+                  required
+                  placeholder="Alex Lewis"
+                />
               </Field>
             )}
-            <Field label="Work email">
+            <Field label="Practice email (.test)">
               <input
                 className={inputClass}
                 type="email"
-                defaultValue="alex@fintest.dev"
+                name="email"
+                required
+                placeholder="alex@example.test"
               />
             </Field>
             <Field label="Password">
@@ -127,7 +160,10 @@ export default function AuthPage({ onLogin }: { onLogin: () => void }) {
                 <input
                   className={`${inputClass} px-10`}
                   type="password"
-                  defaultValue="fintestdemo"
+                  name="password"
+                  required
+                  minLength={8}
+                  placeholder="Practice password"
                 />
                 <Eye
                   className="absolute right-3.5 top-3.5 text-muted"
@@ -135,22 +171,16 @@ export default function AuthPage({ onLogin }: { onLogin: () => void }) {
                 />
               </div>
             </Field>
-            {mode === "login" && (
-              <div className="flex items-center justify-between text-xs">
-                <label className="flex items-center gap-2 font-semibold text-muted">
-                  <input
-                    type="checkbox"
-                    defaultChecked
-                    className="accent-accent-strong"
-                  />{" "}
-                  Remember me
-                </label>
-                <button type="button" className="font-bold text-accent-strong">
-                  Forgot password?
-                </button>
-              </div>
+            <p className="text-xs text-muted">
+              Use fictional details only. Never enter your real email or
+              password.
+            </p>
+            {error && (
+              <p role="alert" className="text-sm text-danger">
+                {error}
+              </p>
             )}
-            <Button className="w-full py-3.5">
+            <Button type="submit" disabled={pending} className="w-full py-3.5">
               {mode === "login" ? "Enter workspace" : "Create account"}{" "}
               <ArrowRight size={16} />
             </Button>

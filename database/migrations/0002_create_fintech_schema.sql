@@ -117,7 +117,11 @@ CREATE TABLE cards (
   CONSTRAINT cards_spending_limit_check
     CHECK (spending_limit IS NULL OR spending_limit > 0),
   CONSTRAINT cards_daily_spent_check CHECK (daily_spent >= 0),
-  CONSTRAINT cards_currency_check CHECK (currency ~ '^[A-Z]{3}
+  CONSTRAINT cards_currency_check CHECK (currency ~ '^[A-Z]{3}$'),
+  CONSTRAINT cards_id_account_unique UNIQUE (id, account_id),
+  CONSTRAINT cards_account_owner_fk
+    FOREIGN KEY (account_id, user_id) REFERENCES accounts(id, user_id)
+);
 
 CREATE INDEX cards_user_id_idx ON cards (user_id);
 CREATE INDEX cards_account_id_idx ON cards (account_id);
@@ -145,97 +149,6 @@ CREATE TABLE payments (
     FOREIGN KEY (account_id) REFERENCES accounts(id),
   CONSTRAINT payments_card_account_fk
     FOREIGN KEY (card_id, account_id) REFERENCES cards(id, account_id)
-);
-
-CREATE INDEX payments_account_created_idx
-  ON payments (account_id, created_at DESC);
-
-CREATE TABLE exchange_rates (
-  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  base_currency VARCHAR(3) NOT NULL,
-  quote_currency VARCHAR(3) NOT NULL,
-  rate NUMERIC(20, 10) NOT NULL,
-  fee_rate NUMERIC(10, 8) NOT NULL DEFAULT 0,
-  effective_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-  CONSTRAINT exchange_rates_base_currency_check
-    CHECK (base_currency ~ '^[A-Z]{3}$'),
-  CONSTRAINT exchange_rates_quote_currency_check
-    CHECK (quote_currency ~ '^[A-Z]{3}$'),
-  CONSTRAINT exchange_rates_different_currency_check
-    CHECK (base_currency <> quote_currency),
-  CONSTRAINT exchange_rates_rate_check CHECK (rate > 0),
-  CONSTRAINT exchange_rates_fee_rate_check CHECK (fee_rate >= 0)
-);
-
-CREATE INDEX exchange_rates_pair_effective_idx
-  ON exchange_rates (base_currency, quote_currency, effective_at DESC);
-
-CREATE TABLE notifications (
-  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  user_id UUID NOT NULL REFERENCES users(id),
-  type TEXT NOT NULL,
-  title TEXT NOT NULL,
-  message TEXT NOT NULL,
-  is_read BOOLEAN NOT NULL DEFAULT FALSE,
-  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-  read_at TIMESTAMPTZ,
-  CONSTRAINT notifications_type_check
-    CHECK (type IN ('TRANSACTION', 'TRANSFER', 'PAYMENT', 'SECURITY', 'SYSTEM')),
-  CONSTRAINT notifications_title_not_blank CHECK (btrim(title) <> ''),
-  CONSTRAINT notifications_message_not_blank CHECK (btrim(message) <> '')
-);
-
-CREATE INDEX notifications_user_created_idx
-  ON notifications (user_id, created_at DESC);
-
-CREATE INDEX notifications_unread_idx
-  ON notifications (user_id, created_at DESC)
-  WHERE is_read = FALSE;
-
-CREATE TABLE audit_log (
-  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  user_id UUID REFERENCES users(id),
-  action TEXT NOT NULL,
-  entity_type TEXT NOT NULL,
-  entity_id UUID,
-  metadata JSONB NOT NULL DEFAULT '{}'::JSONB,
-  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-  CONSTRAINT audit_log_action_not_blank CHECK (btrim(action) <> ''),
-  CONSTRAINT audit_log_entity_type_not_blank CHECK (btrim(entity_type) <> '')
-);
-
-CREATE INDEX audit_log_entity_idx
-  ON audit_log (entity_type, entity_id, created_at DESC);
-
-CREATE INDEX audit_log_user_created_idx
-  ON audit_log (user_id, created_at DESC);
-),
-  CONSTRAINT cards_account_owner_fk
-    FOREIGN KEY (account_id, user_id) REFERENCES accounts(id, user_id)
-);
-
-CREATE INDEX cards_user_id_idx ON cards (user_id);
-CREATE INDEX cards_account_id_idx ON cards (account_id);
-
-CREATE TABLE payments (
-  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  account_id UUID NOT NULL REFERENCES accounts(id),
-  card_id UUID REFERENCES cards(id),
-  merchant_name TEXT NOT NULL,
-  amount NUMERIC(20, 8) NOT NULL,
-  currency VARCHAR(3) NOT NULL,
-  status TEXT NOT NULL DEFAULT 'PENDING',
-  idempotency_key TEXT NOT NULL,
-  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-  completed_at TIMESTAMPTZ,
-  CONSTRAINT payments_merchant_not_blank CHECK (btrim(merchant_name) <> ''),
-  CONSTRAINT payments_amount_check CHECK (amount > 0),
-  CONSTRAINT payments_currency_check CHECK (currency ~ '^[A-Z]{3}$'),
-  CONSTRAINT payments_status_check
-    CHECK (status IN ('PENDING', 'COMPLETED', 'FAILED', 'CANCELLED')),
-  CONSTRAINT payments_idempotency_key_not_blank
-    CHECK (btrim(idempotency_key) <> ''),
-  CONSTRAINT payments_idempotency_key_unique UNIQUE (idempotency_key)
 );
 
 CREATE INDEX payments_account_created_idx

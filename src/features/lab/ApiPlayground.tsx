@@ -1,0 +1,113 @@
+import { useState } from "react"
+import { Button, Card, inputClass, PageHeader } from "../../components/ui"
+export function LiveApiPlayground() {
+  const [method, setMethod] = useState("GET")
+  const [path, setPath] = useState("/api/accounts")
+  const [body, setBody] = useState("{}")
+  const [result, setResult] = useState("")
+  const [status, setStatus] = useState("")
+  const [pending, setPending] = useState(false)
+  async function send() {
+    setPending(true)
+    setResult("")
+    setStatus("")
+    try {
+      const url = new URL(path, window.location.origin)
+      // The lab is a real HTTP client, but never an arbitrary cross-site proxy.
+      if (
+        url.origin !== window.location.origin ||
+        ![
+          "/api/auth",
+          "/api/accounts",
+          "/api/transactions",
+          "/api/transfers",
+          "/api/logs",
+          "/api/health",
+          "/api/db-health",
+        ].includes(url.pathname) ||
+        (url.pathname === "/api/auth" && method !== "GET")
+      )
+        throw new Error("Select a supported same-origin training API")
+      const started = performance.now()
+      const response = await fetch(url, {
+        method,
+        credentials: "same-origin",
+        ...(method === "POST"
+          ? { body, headers: { "Content-Type": "application/json" } }
+          : {}),
+      })
+      const content = await response.text()
+      const elapsed = Math.round(performance.now() - started)
+      setStatus(
+        `${response.status} ${response.statusText} · ${elapsed} ms · request ID: ${response.headers.get("X-Request-ID") ?? "not supplied"}`,
+      )
+      try {
+        setResult(JSON.stringify(JSON.parse(content), null, 2))
+      } catch {
+        setResult(content)
+      }
+    } catch (e) {
+      setStatus("Request failed")
+      setResult(e instanceof Error ? e.message : "Unknown error")
+    } finally {
+      setPending(false)
+    }
+  }
+  return (
+    <div className="space-y-5">
+      <PageHeader
+        eyebrow="Developer tools"
+        title="API playground"
+        description="Send real HTTP requests to the training API, inspect status, timing, body and request ID."
+        actions={
+          <a
+            className="text-sm font-bold text-accent-strong"
+            href="/openapi.json"
+            target="_blank"
+            rel="noreferrer"
+          >
+            OpenAPI specification ↗
+          </a>
+        }
+      />
+      <Card className="p-5">
+        <div className="flex gap-2">
+          <select
+            aria-label="Method"
+            className={inputClass + " w-28"}
+            value={method}
+            onChange={(e) => setMethod(e.target.value)}
+          >
+            <option>GET</option>
+            <option>POST</option>
+          </select>
+          <input
+            aria-label="Endpoint"
+            className={inputClass}
+            value={path}
+            onChange={(e) => setPath(e.target.value)}
+          />
+        </div>
+        {method === "POST" && (
+          <textarea
+            aria-label="JSON body"
+            className={inputClass + " mt-4 min-h-40 font-mono"}
+            value={body}
+            onChange={(e) => setBody(e.target.value)}
+          />
+        )}
+        <Button onClick={() => void send()} disabled={pending} className="mt-4">
+          {pending ? "Sending…" : "Send request"}
+        </Button>
+      </Card>
+      <Card className="p-5">
+        <p role="status" className="font-semibold">
+          {status || "Ready"}
+        </p>
+        <pre className="mt-4 overflow-x-auto whitespace-pre-wrap break-words text-xs">
+          {result || "Response will appear here."}
+        </pre>
+      </Card>
+    </div>
+  )
+}

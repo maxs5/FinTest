@@ -11,13 +11,15 @@ import { AlertTriangle, RefreshCw } from "lucide-react"
 import { AppShell, type PageId } from "./components/AppShell"
 import { Button, Card } from "./components/ui"
 import AuthPage from "./pages/Auth"
-import Dashboard from "./pages/Dashboard"
+import {
+  LiveAccounts,
+  LiveTransfer,
+  LiveTransactions,
+  LiveLogs,
+} from "./features/lab/BankingPages"
+import { LiveApiPlayground } from "./features/lab/ApiPlayground"
+import { api, type User } from "./features/lab/client"
 
-const AccountsPage = lazy(() =>
-  import("./pages/Banking").then((module) => ({
-    default: module.AccountsPage,
-  })),
-)
 const CardsPage = lazy(() =>
   import("./pages/Banking").then((module) => ({ default: module.CardsPage })),
 )
@@ -29,21 +31,6 @@ const ExchangePage = lazy(() =>
 const PaymentsPage = lazy(() =>
   import("./pages/Banking").then((module) => ({
     default: module.PaymentsPage,
-  })),
-)
-const TransactionsPage = lazy(() =>
-  import("./pages/Banking").then((module) => ({
-    default: module.TransactionsPage,
-  })),
-)
-const TransferPage = lazy(() =>
-  import("./pages/Banking").then((module) => ({
-    default: module.TransferPage,
-  })),
-)
-const ApiPlayground = lazy(() =>
-  import("./pages/Quality").then((module) => ({
-    default: module.ApiPlayground,
   })),
 )
 const BugsPage = lazy(() =>
@@ -90,6 +77,7 @@ const pageIds: PageId[] = [
   "api",
   "environments",
   "reports",
+  "logs",
 ]
 
 function isPageId(value: string): value is PageId {
@@ -186,22 +174,40 @@ class AppErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundaryState>
 }
 
 export default function App() {
-  const [authenticated, setAuthenticated] = useState(true)
+  const [user, setUser] = useState<User | null>(null)
+  const [checking, setChecking] = useState(true)
+  const [sessionError, setSessionError] = useState("")
   const [page, setPage] = usePageNavigation()
 
-  if (!authenticated) {
+  useEffect(() => {
+    api<User>("/api/auth")
+      .then(setUser)
+      .catch(() => setUser(null))
+      .finally(() => setChecking(false))
+  }, [])
+  async function signOut() {
+    try {
+      await api("/api/auth", { method: "DELETE" })
+      setUser(null)
+      setSessionError("")
+    } catch (e) {
+      setSessionError(e instanceof Error ? e.message : "Sign out failed")
+    }
+  }
+  if (checking) return <PageLoader />
+  if (!user) {
     return (
       <AppErrorBoundary>
-        <AuthPage onLogin={() => setAuthenticated(true)} />
+        <AuthPage onLogin={setUser} />
       </AppErrorBoundary>
     )
   }
 
   const pages: Record<PageId, ReactNode> = {
-    overview: <Dashboard onTransfer={() => setPage("transfer")} />,
-    accounts: <AccountsPage />,
-    activity: <TransactionsPage />,
-    transfer: <TransferPage />,
+    overview: <LiveAccounts overview onTransfer={() => setPage("transfer")} />,
+    accounts: <LiveAccounts onTransfer={() => setPage("transfer")} />,
+    activity: <LiveTransactions />,
+    transfer: <LiveTransfer />,
     cards: <CardsPage />,
     payments: <PaymentsPage />,
     exchange: <ExchangePage />,
@@ -211,9 +217,10 @@ export default function App() {
     "test-runs": <TestRunsPage />,
     bugs: <BugsPage />,
     releases: <WorkspaceList kind="releases" />,
-    api: <ApiPlayground />,
+    api: <LiveApiPlayground />,
     environments: <EnvironmentsPage />,
     reports: <ReportsPage />,
+    logs: <LiveLogs />,
   }
 
   return (
@@ -221,8 +228,27 @@ export default function App() {
       <AppShell
         active={page}
         onSelect={setPage}
-        onSignOut={() => setAuthenticated(false)}
+        onSignOut={() => void signOut()}
+        userName={user.name}
       >
+        {sessionError && (
+          <p role="alert" className="text-danger">
+            {sessionError}
+          </p>
+        )}
+        {![
+          "overview",
+          "accounts",
+          "activity",
+          "transfer",
+          "api",
+          "logs",
+        ].includes(page) && (
+          <p className="mb-4 rounded-xl bg-warning-soft p-3 text-sm text-warning">
+            Design preview only. This section is not connected to the banking
+            backend yet.
+          </p>
+        )}
         <Suspense fallback={<PageLoader />}>{pages[page]}</Suspense>
       </AppShell>
     </AppErrorBoundary>

@@ -169,3 +169,23 @@ Stage 10 is complete only after the migration is applied successfully to the con
 ## Next
 
 Apply and verify the Stage 10 schema against Neon, then proceed to Stage 11 — Seed/Test Data.
+
+## First vertical slice — local implementation
+
+- [x] Repair unapplied SQL migration syntax and duplicate definitions;
+      migration filenames accept the existing underscore convention.
+- [x] Private test users, session cookies and per-learner seed accounts.
+- [x] Authenticated accounts, EUR transfers, ledger, audit log, actual API client.
+- [x] Disposable PostgreSQL local sandbox and HTTP regression tests.
+- [ ] Confirm target Neon QA migration history; run migrations in QA, never
+      overwrite a previously applied checksum.
+- [ ] Verify deployment and live browser entry point; add signup rate limiting
+      and retention/cleanup policy before any public rollout.
+- [ ] Add controllable fault engine, payments, cards, FX and richer data/reset.
+- [ ] Persist requirements, cases, checklists, runs, bugs and release traceability.
+- [ ] Add deeper API/SQL/log practice, test runner/reporting, controlled async
+      events and environment/version comparisons.
+
+The new work is not a confirmed Vercel/Neon deployment. Do not claim the old
+static pages are functional just because they render. The first transfer path
+must pass HTTP, database and browser checks before promoting it.
