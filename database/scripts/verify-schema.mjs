@@ -15,10 +15,12 @@ const requiredTables = [
   "lab_exchanges",
   "lab_scenarios",
   "qa_requirements","qa_cases","qa_releases","qa_runs","qa_results","qa_bugs",
+  "qa_deployment_identity","qa_invites","qa_auth_attempts","qa_oauth_clients","qa_oauth_pending","qa_oauth_codes","qa_oauth_tokens",
 ]
 
 function requireDatabaseUrl() {
-  const value = process.env.DATABASE_URL?.trim()
+  const value = process.env.FINTEST_QA_DATABASE_URL?.trim()
+  if(process.env.FINTEST_ENVIRONMENT!=="qa"||!process.env.FINTEST_QA_INSTANCE_ID)throw new Error("QA config required")
 
   if (!value) {
     throw new Error("DATABASE_URL is not configured")
@@ -36,6 +38,8 @@ async function verifySchema() {
   const client = await pool.connect()
 
   try {
+    const identity=await client.query("SELECT instance_id::text,environment FROM qa_deployment_identity WHERE singleton")
+    if(identity.rows.length!==1||identity.rows[0].instance_id!==process.env.FINTEST_QA_INSTANCE_ID||identity.rows[0].environment!=="qa")throw new Error("QA identity mismatch")
     const tableResult = await client.query(
       `
         SELECT table_name
@@ -67,7 +71,7 @@ async function verifySchema() {
         WHERE id = ANY($1::text[])
         ORDER BY id
       `,
-      [["0001_create_schema_migrations", "0002_create_fintech_schema", "0003_create_lab_sessions","0004_create_payment_exchange_lab","0005_create_qa_workspace"]],
+      [["0001_create_schema_migrations", "0002_create_fintech_schema", "0003_create_lab_sessions","0004_create_payment_exchange_lab","0005_create_qa_workspace","0006_create_qa_access_oauth"]],
     )
 
     const appliedMigrations = new Set(
@@ -79,6 +83,7 @@ async function verifySchema() {
       "0003_create_lab_sessions",
       "0004_create_payment_exchange_lab",
       "0005_create_qa_workspace",
+      "0006_create_qa_access_oauth",
     ]
     const missingMigrations = requiredMigrations.filter(
       (migration) => !appliedMigrations.has(migration),
@@ -91,7 +96,7 @@ async function verifySchema() {
     }
 
     console.log(
-      `Schema verification passed: ${requiredTables.length} fintech tables and migrations 0001-0005 are present.`,
+      `Schema verification passed: ${requiredTables.length} fintech tables and migrations 0001-0006 are present.`,
     )
   } finally {
     client.release()

@@ -32,6 +32,8 @@ jobs:
         run: pnpm test:persistence
       - name: MCP protocol and agent integration
         run: pnpm test:mcp
+      - name: Remote MCP OAuth and isolated QA guard
+        run: pnpm test:remote
       - name: Install browser
         run: pnpm exec playwright install --with-deps chromium
       - name: Browser E2E

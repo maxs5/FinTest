@@ -1,0 +1,36 @@
+# FinTest: закрытая облачная QA-среда и Remote MCP
+
+**Решение:** учебный стенд для владельца и нескольких коллег/учеников. Каждый learner имеет собственные искусственные банковские данные, требования, кейсы, прогоны и дефекты. Нет открытой регистрации, общий доступ наставника к чужим записям не включён. Никаких реальных денег или реального email/пароля. Командная совместная доска и наставнические права — отдельный выбор и этап.
+
+## Разделение сред
+- LOCAL: `pnpm lab:workspace` для учёбы, `pnpm lab:local` для одноразовой практики.
+- AUTOTEST: свежая PGlite БД и отдельный браузерный порт, никогда не workspace/Neon.
+- QA: отдельный Vercel-проект и отдельная пустая Neon БД. Не использовать ветку Neon с копией production-данных и не переносить существующий FinTest.
+- STAGE/PROD: не настроены этим этапом. Production URL/БД не изменять.
+
+## Порядок установки (владелец должен выбрать и предоставить доступ)
+1. Создать отдельный QA проект Neon/пустую БД `fintest_qa`. Проверить точный endpoint и имя. Не использовать или копировать существующий DATABASE_URL.
+2. Создать отдельный Vercel проект, связанный с этим GitHub репозиторием и согласованной QA веткой. Не менять production branch старого проекта.
+3. В настройках **только нового проекта** задать значения из .env.example. `FINTEST_QA_INSTANCE_ID` — новый UUID, `FINTEST_QA_ORIGIN` — точный HTTPS origin стабильного QA домена (без завершающей /). `FINTEST_ENABLE_REMOTE_MCP=false` до окончания проверок.
+4. Из защищённого окружения администратора с QA env: `pnpm db:qa:bootstrap --confirm-empty-qa`. Этот код отказывается работать с не QA env, совпадающим старым DATABASE_URL, другим host/db, непустой неинициализированной БД, чужим instance ID или несовпадающим checksum. Все миграции применяются под advisory lock в транзакции.
+5. Выполнить `pnpm qa:invite learner@example.test`. Это выдаёт одноразовый 48-часовой код, привязанный к этому вымышленному email. Передать код лично ученику; код не в Git, не в чат с агентом. Веб-форма принимает его при регистрации. Не включать публичную регистрацию. Вход имеет ограничение попыток.
+6. В `FINTEST_OAUTH_REDIRECT_URIS` указать **точные разрешённые HTTPS callback URL** выбранных AI-клиентов (через их официальную настройку). Не разрешать wildcard и неизвестные callback. Для совместимых клиентов используется public DCR + PKCE S256, без client secret; внешняя совместимость проверяется после деплоя.
+7. После успешных CI и проверок identity, health и приглашений включить `FINTEST_ENABLE_REMOTE_MCP=true` только на новом QA проекте. Убедиться, что /api/db-health показывает qa, а /mcp без токена даёт 401 с OAuth resource metadata. На странице Automation & agents появится URL, только если manifest найден и совпадает с origin.
+8. Подключить конкретный AI-клиент по `https://<qa-domain>/mcp` и пройти авторизацию/явное согласие. Проверить tools/list и реальные чтение/запись на отдельном synthetic learner, проверить чужой ID, read-only scope, revocation. Не объявлять внешнее подключение успешным до этой проверки.
+
+Защита: OAuth SDK authorization code + PKCE, approval screen с точным redirect и scopes, одноразовый CSRF/consent/code, hashed tokens, access 1h, refresh 7d с ротацией и отзывом grant при повторе старого refresh, resource binding, exact Origin/host, active learner check. Scope qa:read обязателен; qa:write только при consent. Ученик может отозвать все свои remote токены в Automation & agents. OAuth клиент ограничен разрешёнными callback; зарегистрированный клиент имеет срок 30 дней. Это закрытая учебная среда, не готовый публичный identity-provider; для большого числа пользователей потребуется отдельный аудит, внешние rate limits/retention и выбранная identity платформа.
+
+Remote MCP не исполняет произвольные команды, SQL, сетевые запросы или тяжёлые браузерные тесты в Vercel. Агент читает контракт и workspace, создаёт scoped QA items, импортирует предоставленный JSON отчёт. `qa_run_automated` доступен в локальном stdio: настоящий disposable runner. Безопасный отдельный cloud runner/queue с ограничениями — следующий этап; remote отчёты не выдаются за подтверждённые CI результаты.
+
+## Что проверяется
+```bash
+pnpm build
+pnpm --silent qa:agent run regression
+pnpm test:persistence
+pnpm test:mcp
+pnpm test:remote
+pnpm --silent qa:agent run browser
+```
+Gateway сводит банковские/OAuth/MCP маршруты в одну Vercel function, сохраняя публичные API пути; health endpoints остаются отдельными. Это снижает число serverless functions. Причина предыдущей ошибки Vercel без логов неизвестна. Автоматически не деплоить production.
+
+Справка: [MCP authorization specification](https://modelcontextprotocol.io/specification/2026-07-28/basic/authorization), [OpenAI MCP authentication](https://developers.openai.com/plugins/build/auth). Проверена локальная реализация HTTP OAuth и MCP SDK-клиент; публичный HTTPS endpoint, Vercel rewrites/runtime, Neon и подключение конкретного ChatGPT/Claude клиента пока не подтверждены.

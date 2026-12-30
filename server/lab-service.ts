@@ -69,13 +69,23 @@ export function createLabService(db: Database) {
     return token
   }
 
-  async function register(body: Row) {
+  async function register(body: Row, requireInvite = false) {
     const { email, password } = credentials(body)
     const name = textValue(body.name, 60).trim()
     if (!name) fail(400, "NAME_REQUIRED")
-    const digest = passwordHash(password)
     try {
       return await db.transaction(async (tx) => {
+        if (requireInvite) {
+          const code =
+            typeof body.inviteCode === "string" ? body.inviteCode : ""
+          if (!/^[0-9a-f]{64}$/.test(code)) fail(403, "INVITATION_REQUIRED")
+          const invited = await tx.query(
+            "UPDATE qa_invites SET consumed_at=NOW() WHERE code_hash=$1 AND email=$2 AND consumed_at IS NULL AND expires_at>NOW() RETURNING email",
+            [hashToken(code), email],
+          )
+          if (!invited.rows.length) fail(403, "INVITATION_REQUIRED")
+        }
+        const digest = passwordHash(password)
         const userId = randomUUID()
         const recipientId = randomUUID()
         const accountId = randomUUID()
@@ -116,8 +126,20 @@ export function createLabService(db: Database) {
     }
   }
 
-  async function login(body: Row) {
+  async function authenticate(body: Row, rateLimit = false) {
     const { email, password } = credentials(body)
+    if (rateLimit) {
+      const known = await db.query(
+        "SELECT id FROM users WHERE lower(email)=$1 AND status='ACTIVE' AND EXISTS(SELECT 1 FROM lab_recipients WHERE user_id=users.id)",
+        [email],
+      )
+      if (!known.rows.length) fail(401, "INVALID_CREDENTIALS")
+      const attempt = await db.query<{ attempts: number }>(
+        "INSERT INTO qa_auth_attempts(email_hash,attempts,window_start) VALUES($1,1,NOW()) ON CONFLICT(email_hash) DO UPDATE SET attempts=CASE WHEN qa_auth_attempts.window_start<NOW()-INTERVAL '15 minutes' THEN 1 ELSE qa_auth_attempts.attempts+1 END,window_start=CASE WHEN qa_auth_attempts.window_start<NOW()-INTERVAL '15 minutes' THEN NOW() ELSE qa_auth_attempts.window_start END RETURNING attempts",
+        [hashToken(email)],
+      )
+      if (attempt.rows[0].attempts > 5) fail(429, "TRY_LATER")
+    }
     const result = await db.query<{
       id: string
       first_name: string
@@ -130,10 +152,15 @@ export function createLabService(db: Database) {
     const user = result.rows[0]
     if (!user || !matchesPassword(password, user.password_hash))
       fail(401, "INVALID_CREDENTIALS")
-    return {
-      token: await makeSession(db, user.id),
-      user: { id: user.id, name: user.first_name, email: user.email },
-    }
+    if (rateLimit)
+      await db.query("DELETE FROM qa_auth_attempts WHERE email_hash=$1", [
+        hashToken(email),
+      ])
+    return { id: user.id, name: user.first_name, email: user.email }
+  }
+  async function login(body: Row, rateLimit = false) {
+    const user = await authenticate(body, rateLimit)
+    return { token: await makeSession(db, user.id), user }
   }
 
   async function session(token: string) {
@@ -292,6 +319,7 @@ export function createLabService(db: Database) {
   }
   return {
     register,
+    authenticate,
     login,
     session,
     logout,

@@ -1,4 +1,4 @@
-import { useRef, useState, type FormEvent } from "react"
+import { useEffect, useRef, useState, type FormEvent } from "react"
 import {
   Button,
   Card,
@@ -421,6 +421,37 @@ export function LiveExchange() {
 
 export function AgentQA() {
   const scenario = useRead<Scenario>("/api/scenarios")
+  const [remoteUrl, setRemoteUrl] = useState("")
+  const [accessNotice, setAccessNotice] = useState("")
+  useEffect(() => {
+    let active = true
+    fetch("/.well-known/oauth-protected-resource/mcp", { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((meta) => {
+        if (active && meta?.resource === window.location.origin + "/mcp")
+          setRemoteUrl(meta.resource)
+      })
+      .catch(() => {})
+    return () => {
+      active = false
+    }
+  }, [])
+  async function revokeAgents() {
+    if (
+      !window.confirm(
+        "Revoke all remote agent access tokens for your own workspace?",
+      )
+    )
+      return
+    try {
+      const result = await post<{ revoked: number }>("/api/qa", {
+        action: "agent.revoke_all",
+      })
+      setAccessNotice("Remote access revoked: " + result.revoked + " tokens.")
+    } catch (e) {
+      setAccessNotice(errorMessage(e))
+    }
+  }
   const [error, setError] = useState(""),
     [pending, setPending] = useState(false)
   async function setMode(mode: string) {
@@ -500,7 +531,39 @@ export function AgentQA() {
         <ErrorText message={error} />
       </Card>
       <Card className="p-5">
-        <h2 className="font-semibold">Connect a local AI agent (MCP)</h2>
+        <h2 className="font-semibold">Connect an AI agent (MCP)</h2>
+        {remoteUrl ? (
+          <div className="mt-3 space-y-2">
+            <p className="text-sm">Verified remote resource metadata:</p>
+            <code className="block break-all text-xs">{remoteUrl}</code>
+            <Button
+              variant="secondary"
+              onClick={() =>
+                void navigator.clipboard
+                  .writeText(remoteUrl)
+                  .then(() => setAccessNotice("MCP URL copied"))
+                  .catch(() => setAccessNotice("Copy the URL manually"))
+              }
+            >
+              Copy MCP URL
+            </Button>
+          </div>
+        ) : (
+          <p className="mt-3 text-sm text-muted">
+            Remote connection is not configured on this origin. Local MCP
+            remains available.
+          </p>
+        )}
+        <div className="mt-3">
+          <Button variant="secondary" onClick={() => void revokeAgents()}>
+            Revoke all my remote agent access
+          </Button>
+          {accessNotice && (
+            <p role="status" className="mt-2 text-sm">
+              {accessNotice}
+            </p>
+          )}
+        </div>
         <p className="mt-2 text-sm">
           Start pnpm lab:workspace to retain your synthetic data. Add the stdio
           MCP server to a compatible AI client using node and the absolute path

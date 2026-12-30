@@ -136,3 +136,7 @@ The QA workspace uses session-scoped SQL requirements, cases, release plans, man
 - `pnpm qa:mcp` provides a real local stdio MCP server. See [MCP connection and exercise](docs/qa-mcp.md).
 - `pnpm test:mcp` validates MCP handshake, tool discovery, real HTTP workspace writes, execution and report import; `pnpm test:persistence` validates reopening a temporary database without rerunning migrations.
 - Hosted environments require separately verified Neon QA database + migration 0005; no production migration or remote MCP has been performed.
+
+### Stage 4: isolated hosted QA + Remote MCP candidate
+
+Invite-only training team, learner data isolation, explicit QA instance/host/database guard with no DATABASE_URL fallback, checked migration bootstrap, OAuth authorization code + PKCE, public registered clients with exact allowed redirect, scoped bearer MCP, token rotation/revocation. Banking paths routed through one function. See [cloud QA setup](docs/cloud-qa.md). No cloud project or Neon resources have been provisioned by this stage. Hosted MCP remains disabled by default and must be verified using dedicated QA credentials. Legacy direct db:migrate is intentionally disabled; use the explicit QA bootstrap only.

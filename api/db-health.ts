@@ -1,46 +1,29 @@
-import { neon } from "@neondatabase/serverless"
-import { serverConfig } from "./config"
+import { database } from "../server/database.ts"
 import type { IncomingMessage, ServerResponse } from "node:http"
-
-type DatabaseHealthResponse = {
-  status: "ok"
-  database: "postgresql"
-  timestamp: string
-}
-
 export default async function handler(
   req: IncomingMessage,
   res: ServerResponse,
 ) {
+  res.setHeader("Content-Type", "application/json")
+  res.setHeader("Cache-Control", "no-store")
   if (req.method !== "GET") {
+    res.statusCode = 405
     res.setHeader("Allow", "GET")
-    res.writeHead(405, { "Content-Type": "application/json" })
     res.end(JSON.stringify({ error: "METHOD_NOT_ALLOWED" }))
     return
   }
-
-  const databaseUrl = serverConfig.databaseUrl
-
-  if (!databaseUrl) {
-    res.writeHead(503, { "Content-Type": "application/json" })
-    res.end(JSON.stringify({ error: "DATABASE_NOT_CONFIGURED" }))
-    return
-  }
-
   try {
-    const sql = neon(databaseUrl)
-    await sql`SELECT 1 AS health_check`
-
-    const response: DatabaseHealthResponse = {
-      status: "ok",
-      database: "postgresql",
-      timestamp: new Date().toISOString(),
-    }
-
-    res.writeHead(200, { "Content-Type": "application/json" })
-    res.end(JSON.stringify(response))
+    await database.query("SELECT 1")
+    res.statusCode = 200
+    res.end(
+      JSON.stringify({
+        status: "ok",
+        environment: "qa",
+        database: "postgresql",
+      }),
+    )
   } catch {
-    res.writeHead(503, { "Content-Type": "application/json" })
-    res.end(JSON.stringify({ error: "DATABASE_UNAVAILABLE" }))
+    res.statusCode = 503
+    res.end(JSON.stringify({ error: "QA_DATABASE_UNAVAILABLE" }))
   }
 }

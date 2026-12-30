@@ -140,6 +140,7 @@ export function createQaService(db: Database) {
           "bug.create",
           "bug.status",
           "report.import",
+          "agent.revoke_all",
         ])
         switch (action) {
           case "requirement.create": {
@@ -283,6 +284,18 @@ export function createQaService(db: Database) {
                     ? bug.fixed_at
                     : null,
             })
+            break
+          }
+          case "agent.revoke_all": {
+            const { rows } = await tx.query(
+              "UPDATE qa_oauth_tokens SET revoked_at=NOW() WHERE user_id=$1 AND revoked_at IS NULL RETURNING token_hash",
+              [user],
+            )
+            await tx.query(
+              "UPDATE qa_oauth_codes SET consumed_at=NOW() WHERE user_id=$1 AND consumed_at IS NULL",
+              [user],
+            )
+            row = { id: user, revoked: rows.length }
             break
           }
           case "report.import": {

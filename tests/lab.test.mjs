@@ -9,7 +9,7 @@ import { makeHandler } from "../server/http.ts"
 let pg, server, base
 let alice, bob, aliceAccount, aliceRecipient, bobAccount
 const endpoints = new Map()
-const migrationNames = ["0001_create_schema_migrations", "0002_create_fintech_schema", "0003_create_lab_sessions","0004_create_payment_exchange_lab","0005_create_qa_workspace"]
+const migrationNames = ["0001_create_schema_migrations", "0002_create_fintech_schema", "0003_create_lab_sessions","0004_create_payment_exchange_lab","0005_create_qa_workspace","0006_create_qa_access_oauth"]
 before(async () => {
   pg = new PGlite({ extensions: { pgcrypto } })
   await pg.waitReady
@@ -34,9 +34,9 @@ async function request(path,{method="GET",cookie,body,headers={}}={}){
 }
 const signup=(name)=>request("/api/auth",{method:"POST",body:{action:"register",email:name+"@example.test",password:"FakePassword123",name}})
 const transfer=(cookie,overrides={})=>request("/api/transfers",{method:"POST",cookie,body:{sourceAccountId:aliceAccount.id,destinationAccountId:aliceRecipient.id,amount:"125.05",idempotencyKey:"first-transfer",description:"QA practice",...overrides}})
-test("the five migrations create actual domain and session tables",async()=>{
+test("the six migrations create actual domain and session tables",async()=>{
   const {rows}=await pg.query("SELECT table_name FROM information_schema.tables WHERE table_schema='public'")
-  assert.equal(rows.length,20)
+  assert.equal(rows.length,27)
 })
 test("private signup, password hashing, cookie, and duplicate rejection",async()=>{
   const bad=await request("/api/auth",{method:"POST",body:{action:"register",email:"real@example.com",password:"FakePassword123",name:"Fake"}})

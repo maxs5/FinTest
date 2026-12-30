@@ -32,6 +32,7 @@ export default function AuthPage({
             email: form.get("email"),
             password: form.get("password"),
             name: form.get("name"),
+            inviteCode: form.get("inviteCode"),
           }),
         }),
       )
@@ -171,6 +172,16 @@ export default function AuthPage({
                 />
               </div>
             </Field>
+            {mode === "register" && (
+              <Field label="Invitation code (required on hosted QA)">
+                <input
+                  className={inputClass}
+                  name="inviteCode"
+                  placeholder="One-time invitation"
+                  autoComplete="off"
+                />
+              </Field>
+            )}
             <p className="text-xs text-muted">
               Use fictional details only. Never enter your real email or
               password.

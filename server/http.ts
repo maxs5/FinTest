@@ -110,15 +110,13 @@ export function makeHandler(
           const input = await body(req)
           if (input.action !== "register" && input.action !== "login")
             throw new LabError(400, "INVALID_ACTION")
-          if (
-            input.action === "register" &&
-            (process.env.VERCEL === "1" || Boolean(process.env.VERCEL_ENV)) &&
-            process.env.FINTEST_ENABLE_PUBLIC_SIGNUP !== "true"
-          )
+          const hosted =
+            process.env.VERCEL === "1" || Boolean(process.env.VERCEL_ENV)
+          if (hosted && process.env.FINTEST_ENVIRONMENT !== "qa")
             throw new LabError(403, "PUBLIC_SIGNUP_DISABLED")
           const result = await (input.action === "register"
-            ? service.register(input)
-            : service.login(input))
+            ? service.register(input, hosted)
+            : service.login(input, hosted))
           res.setHeader(
             "Set-Cookie",
             cookie(result.token, secure, 12 * 60 * 60),

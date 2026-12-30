@@ -1,0 +1,76 @@
+{
+  "rewrites": [
+    {
+      "source": "/api/auth",
+      "destination": "/api/gateway?_qa_route=/api/auth"
+    },
+    {
+      "source": "/api/accounts",
+      "destination": "/api/gateway?_qa_route=/api/accounts"
+    },
+    {
+      "source": "/api/cards",
+      "destination": "/api/gateway?_qa_route=/api/cards"
+    },
+    {
+      "source": "/api/exchange",
+      "destination": "/api/gateway?_qa_route=/api/exchange"
+    },
+    {
+      "source": "/api/logs",
+      "destination": "/api/gateway?_qa_route=/api/logs"
+    },
+    {
+      "source": "/api/payments",
+      "destination": "/api/gateway?_qa_route=/api/payments"
+    },
+    {
+      "source": "/api/qa",
+      "destination": "/api/gateway?_qa_route=/api/qa"
+    },
+    {
+      "source": "/api/scenarios",
+      "destination": "/api/gateway?_qa_route=/api/scenarios"
+    },
+    {
+      "source": "/api/transactions",
+      "destination": "/api/gateway?_qa_route=/api/transactions"
+    },
+    {
+      "source": "/api/transfers",
+      "destination": "/api/gateway?_qa_route=/api/transfers"
+    },
+    {
+      "source": "/mcp",
+      "destination": "/api/gateway?_qa_route=/mcp"
+    },
+    {
+      "source": "/authorize",
+      "destination": "/api/gateway?_qa_route=/authorize"
+    },
+    {
+      "source": "/token",
+      "destination": "/api/gateway?_qa_route=/token"
+    },
+    {
+      "source": "/register",
+      "destination": "/api/gateway?_qa_route=/register"
+    },
+    {
+      "source": "/revoke",
+      "destination": "/api/gateway?_qa_route=/revoke"
+    },
+    {
+      "source": "/oauth/consent",
+      "destination": "/api/gateway?_qa_route=/oauth/consent"
+    },
+    {
+      "source": "/.well-known/oauth-authorization-server",
+      "destination": "/api/gateway?_qa_route=/.well-known/oauth-authorization-server"
+    },
+    {
+      "source": "/.well-known/oauth-protected-resource/mcp",
+      "destination": "/api/gateway?_qa_route=/.well-known/oauth-protected-resource/mcp"
+    }
+  ]
+}
