@@ -9,13 +9,13 @@ import { makeHandler } from "../server/http.ts"
 let pg, server, base
 let alice, bob, aliceAccount, aliceRecipient, bobAccount
 const endpoints = new Map()
-const migrationNames = ["0001_create_schema_migrations", "0002_create_fintech_schema", "0003_create_lab_sessions","0004_create_payment_exchange_lab"]
+const migrationNames = ["0001_create_schema_migrations", "0002_create_fintech_schema", "0003_create_lab_sessions","0004_create_payment_exchange_lab","0005_create_qa_workspace"]
 before(async () => {
   pg = new PGlite({ extensions: { pgcrypto } })
   await pg.waitReady
   for (const name of migrationNames) await pg.exec(await readFile(new URL("../database/migrations/"+name+".sql", import.meta.url),"utf8"))
   const db = {query:(sql,params)=>pg.query(sql,params),transaction:(fn)=>pg.transaction(tx=>fn(tx))}
-  for (const name of ["auth","accounts","transactions","transfers","logs","cards","payments","exchange","scenarios"]) endpoints.set("/api/"+name,makeHandler(name,db,false,true))
+  for (const name of ["auth","accounts","transactions","transfers","logs","cards","payments","exchange","scenarios","qa"]) endpoints.set("/api/"+name,makeHandler(name,db,false,true))
   server = createServer((req,res)=>{
     const handler=endpoints.get(new URL(req.url,"http://localhost").pathname)
     if(!handler){res.statusCode=404;return res.end()}
@@ -34,9 +34,9 @@ async function request(path,{method="GET",cookie,body,headers={}}={}){
 }
 const signup=(name)=>request("/api/auth",{method:"POST",body:{action:"register",email:name+"@example.test",password:"FakePassword123",name}})
 const transfer=(cookie,overrides={})=>request("/api/transfers",{method:"POST",cookie,body:{sourceAccountId:aliceAccount.id,destinationAccountId:aliceRecipient.id,amount:"125.05",idempotencyKey:"first-transfer",description:"QA practice",...overrides}})
-test("the four migrations create actual domain and session tables",async()=>{
+test("the five migrations create actual domain and session tables",async()=>{
   const {rows}=await pg.query("SELECT table_name FROM information_schema.tables WHERE table_schema='public'")
-  assert.equal(rows.length,14)
+  assert.equal(rows.length,20)
 })
 test("private signup, password hashing, cookie, and duplicate rejection",async()=>{
   const bad=await request("/api/auth",{method:"POST",body:{action:"register",email:"real@example.com",password:"FakePassword123",name:"Fake"}})
@@ -240,8 +240,71 @@ test("AUTH-02: hosted preview registration is disabled unless explicitly enabled
 test("API-01: OpenAPI exposes every implemented banking route and local incident contract",async()=>{
   const s=JSON.parse(await readFile(new URL("../public/openapi.json",import.meta.url),"utf8"))
   for(const route of endpoints.keys())assert.ok(s.paths[route],route)
-  for(const route of ["cards","payments","exchange","scenarios"]){
+  for(const route of ["cards","payments","exchange","scenarios","qa"]){
     assert.ok(s.paths["/api/"+route].get.responses[200])
     assert.ok(s.paths["/api/"+route].post.requestBody.content["application/json"].schema.$ref)
   }
+})
+
+let qaUser, otherQa, requirement, testCase, release, manualRun, failedResult, defect, retest, reportId
+const qa=(action,body={},cookie=qaUser.cookie)=>post("/api/qa",cookie,{action,...body})
+const workspace=async(cookie=qaUser.cookie)=>(await request("/api/qa",{cookie})).body.data
+test("QA-01: private requirements and traceable case, reject foreign IDs and invalid input",async()=>{
+  qaUser=await signup("qa-learner");otherQa=await signup("other-qa")
+  assert.equal((await request("/api/qa")).status,401)
+  const req=await qa("requirement.create",{title:"Payment replay",specification:"Repeated identical key does not debit twice."})
+  assert.equal(req.status,200);requirement=req.body.data
+  assert.equal(requirement.status,"DRAFT")
+  assert.equal((await qa("requirement.status",{id:requirement.id,status:"READY"})).body.data.status,"READY")
+  assert.equal((await qa("requirement.status",{id:requirement.id,status:"DRAFT"},otherQa.cookie)).status,404)
+  const input={requirementId:requirement.id,title:"Replay payment",preconditions:"Active card",steps:"Send twice with same key",expected:"One debit",postconditions:"Use disposable session",priority:"HIGH",automationRef:"PAY-02: replay, conflict, foreign card and decimal boundaries"}
+  assert.equal((await qa("case.create",input,otherQa.cookie)).status,404)
+  const c=await qa("case.create",input);assert.equal(c.status,200);testCase=c.body.data
+  assert.equal(testCase.requirement_id,requirement.id)
+  assert.equal((await qa("case.create",input)).status,409)
+  assert.equal((await qa("case.create",{...input,steps:""})).status,400)
+  assert.equal((await workspace(otherQa.cookie)).requirements.length,0)
+})
+test("QA-02: release and run linkage, manual result and scoped duplicate protection",async()=>{
+  release=(await qa("release.create",{title:"v0.3",notes:"Training release"})).body.data
+  assert.equal((await qa("run.create",{title:"Foreign release",environment:"LOCAL",releaseId:release.id},otherQa.cookie)).status,404)
+  manualRun=(await qa("run.create",{title:"Manual regression",environment:"LOCAL",releaseId:release.id})).body.data
+  const requestId="abc12345-1234-1234-1234-123456789abc"
+  const bad=await qa("result.record",{runId:manualRun.id,caseId:testCase.id,status:"FAILED",evidence:""})
+  assert.equal(bad.status,400)
+  const result=await qa("result.record",{runId:manualRun.id,caseId:testCase.id,status:"FAILED",evidence:"Observed two debits in training defect",requestId})
+  assert.equal(result.status,200);failedResult=result.body.data
+  assert.equal(failedResult.request_id,requestId)
+  assert.equal((await qa("result.record",{runId:manualRun.id,caseId:testCase.id,status:"PASSED",evidence:"Claim"})).status,409)
+  assert.equal((await qa("result.record",{runId:manualRun.id,caseId:testCase.id,status:"FAILED",evidence:"Foreign"},otherQa.cookie)).status,404)
+  const w=await workspace();assert.equal(w.runs[0].release_id,release.id);assert.equal(w.results[0].case_id,testCase.id)
+  const logs=(await request("/api/logs",{cookie:qaUser.cookie})).body.data
+  assert.ok(logs.some(l=>l.metadata.requestId===result.headers.get("x-request-id")))
+})
+test("QA-03: defect cannot verify without later passed retest of the same case",async()=>{
+  const b=await qa("bug.create",{resultId:failedResult.id,title:"Duplicate debit",steps:"Send twice",expected:"Single debit",actual:"Two debits",severity:"HIGH"})
+  assert.equal(b.status,200);defect=b.body.data
+  assert.equal((await qa("bug.status",{id:defect.id,status:"VERIFIED"})).status,409)
+  assert.equal((await qa("bug.status",{id:defect.id,status:"IN_PROGRESS"})).status,200)
+  assert.equal((await qa("bug.status",{id:defect.id,status:"FIXED"})).status,200)
+  assert.equal((await qa("bug.status",{id:defect.id,status:"VERIFIED",retestResultId:failedResult.id})).status,409)
+  const run=(await qa("run.create",{title:"Retest",environment:"LOCAL",releaseId:release.id})).body.data
+  retest=(await qa("result.record",{runId:run.id,caseId:testCase.id,status:"PASSED",evidence:"One debit; balance matches SQL"})).body.data
+  assert.equal((await qa("bug.create",{resultId:retest.id,title:"Invalid bug",steps:"x",expected:"y",actual:"z",severity:"LOW"})).status,409)
+  assert.equal((await qa("bug.status",{id:defect.id,status:"VERIFIED",retestResultId:retest.id})).body.data.status,"VERIFIED")
+  assert.equal((await workspace()).bugs[0].retest_result_id,retest.id)
+})
+test("QA-04: imported results link by exact ref; conflict and invalid reports do not change workspace",async()=>{
+  const report={runId:"aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa",suite:"regression",environment:"local-disposable-pglite",checks:[{name:testCase.automation_ref,status:"passed",durationMs:12.5},{name:"unmapped check",status:"failed",error:"actual failure",durationMs:8}]}
+  const res=await qa("report.import",{report,releaseId:release.id})
+  assert.equal(res.status,200);reportId=res.body.data.id;assert.equal(res.body.data.source,"IMPORTED")
+  const w=await workspace(),rows=w.results.filter(r=>r.run_id===reportId)
+  assert.equal(rows.length,2);assert.equal(rows.find(r=>r.title===testCase.automation_ref).case_id,testCase.id)
+  assert.equal(rows.find(r=>r.title==="unmapped check").case_id,null)
+  assert.equal((await qa("report.import",{report,releaseId:release.id})).body.data.replayed,true)
+  assert.equal((await qa("report.import",{report:{...report,checks:[{name:"modified",status:"passed"}]},releaseId:release.id})).status,409)
+  assert.equal((await qa("report.import",{report:{...report,runId:"bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb",checks:[{name:"duplicate",status:"passed"},{name:"duplicate",status:"failed"}]}})).status,400)
+  assert.equal((await qa("result.record",{runId:reportId,caseId:testCase.id,status:"PASSED",evidence:"tamper"})).status,409)
+  assert.equal((await workspace()).runs.length,w.runs.length)
+  assert.equal((await workspace(otherQa.cookie)).results.length,0)
 })

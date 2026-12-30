@@ -25,6 +25,7 @@ export function LiveApiPlayground() {
           "/api/payments",
           "/api/exchange",
           "/api/scenarios",
+          "/api/qa",
           "/api/logs",
           "/api/health",
           "/api/db-health",

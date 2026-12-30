@@ -126,3 +126,13 @@ Production registration is disabled by default (FINTEST_ENABLE_PUBLIC_SIGNUP=fal
 Virtual cards, freeze/unfreeze and limits, payments with idempotent retry, and fixed EUR→USD exchange now use the real backend. Migration 0004 creates learner-scoped exchange records and local incident state. The one-shot payment response-loss scenario is available **only** in `pnpm lab:local` and in the disposable test runner, not in hosted Vercel.
 
 Agent interface: `pnpm --silent qa:agent list`, `pnpm --silent qa:agent run regression`. The JSON report comes from executed Node tests, not an AI-generated summary. See [agent QA workflow](docs/qa-agent-workflow.md) for roles, requirements, and safe execution. External LLM orchestration is a subsequent stage. Hosted registration defaults to disabled, including Preview; enable it only after a separate QA database has been verified. Browser smoke: install Chromium with `pnpm exec playwright install chromium`, build, then `pnpm --silent qa:agent run browser` or `pnpm test:e2e`. Its local web server is fresh and disposable.
+
+### Stage 3: persisted QA workspace and real MCP
+
+The QA workspace uses session-scoped SQL requirements, cases, release plans, manual runs, results and defects. Imported agent reports map to a case by its exact automation test name. Imported evidence is labelled as supplied evidence, not independently authenticated. A defect can become VERIFIED only via a later passed result for the same case after FIXED. No fabricated metrics.
+
+- `pnpm build && pnpm lab:workspace` starts the local synthetic bank + persistent QA workspace on 127.0.0.1:4173. Database files are local and ignored by Git; normal restart retains them.
+- `pnpm lab:local` starts a disposable copy instead. Browser tests use 4174, never the workspace database.
+- `pnpm qa:mcp` provides a real local stdio MCP server. See [MCP connection and exercise](docs/qa-mcp.md).
+- `pnpm test:mcp` validates MCP handshake, tool discovery, real HTTP workspace writes, execution and report import; `pnpm test:persistence` validates reopening a temporary database without rerunning migrations.
+- Hosted environments require separately verified Neon QA database + migration 0005; no production migration or remote MCP has been performed.

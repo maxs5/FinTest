@@ -18,7 +18,11 @@
     "test": "node --experimental-transform-types --test tests/lab.test.mjs",
     "lab:local": "node --experimental-transform-types scripts/serve-lab.mjs",
     "qa:agent": "node scripts/qa-agent.mjs",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "qa:mcp": "node scripts/qa-mcp.mjs",
+    "test:mcp": "node --experimental-transform-types --test tests/mcp.test.mjs",
+    "lab:workspace": "node --experimental-transform-types scripts/serve-lab.mjs --workspace",
+    "test:persistence": "node --experimental-transform-types --test tests/local-workspace.test.mjs"
   },
   "dependencies": {
     "@neondatabase/serverless": "1.1.0",
@@ -29,6 +33,7 @@
   "devDependencies": {
     "@electric-sql/pglite": "0.6.4",
     "@eslint/js": "9.39.5",
+    "@modelcontextprotocol/sdk": "1.32.3",
     "@playwright/test": "1.66.1",
     "@tailwindcss/vite": "^4.0.0",
     "@types/node": "^22.0.0",
@@ -40,6 +45,7 @@
     "tailwindcss": "^4.0.0",
     "typescript": "^5.7.0",
     "typescript-eslint": "8.69.0",
-    "vite": "^8.0.5"
+    "vite": "^8.0.5",
+    "zod": "4.6.7"
   }
 }

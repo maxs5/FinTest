@@ -1,0 +1,80 @@
+// Official MCP SDK stdio server. Local disposable lab only; never connects to Neon.
+import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js"
+import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js"
+import { z } from "zod"
+import { readFile } from "node:fs/promises"
+import { execFile } from "node:child_process"
+import { promisify } from "node:util"
+import { fileURLToPath } from "node:url"
+const exec=promisify(execFile)
+const root=fileURLToPath(new URL("../",import.meta.url))
+const port=Number(process.env.FINTEST_QA_PORT??4173)
+if(!Number.isInteger(port)||port<1024||port>65535)throw new Error("Invalid FINTEST_QA_PORT")
+const base="http://127.0.0.1:"+port
+let cookie="", activeRun=false, authenticating=false
+const server=new McpServer({name:"fintest-qa",version:"0.3.0"})
+const id=z.string().uuid(), short=z.string().trim().min(1).max(160), long=z.string().trim().min(1).max(4000)
+const severity=z.enum(["LOW","MEDIUM","HIGH","CRITICAL"])
+const outcomes=z.enum(["PASSED","FAILED","BLOCKED","SKIPPED"])
+const optionalText=z.string().max(4000).optional()
+const output=(data)=>({content:[{type:"text",text:JSON.stringify(data,null,2)}],structuredContent:data})
+const tool=(name,description,inputSchema,operation,readOnly=false)=>server.registerTool(name,{description,inputSchema,annotations:{readOnlyHint:readOnly,destructiveHint:false,openWorldHint:false}},async(args)=>{
+  try{return output(await operation(args))}catch(e){return {isError:true,content:[{type:"text",text:e instanceof Error?e.message:"Tool failed"}]}}
+})
+async function assertLab(){
+  const r=await fetch(base+"/api/health",{redirect:"error",signal:AbortSignal.timeout(5000)})
+  const health=await r.json()
+  if(!r.ok||!["local-disposable","local-workspace"].includes(health.environment))throw new Error("Refusing target: start pnpm lab:workspace or pnpm lab:local first")
+}
+async function call(path,body,auth=true){
+  await assertLab()
+  if(auth&&!cookie)throw new Error("Use qa_sign_in first with synthetic .test credentials")
+  const r=await fetch(base+path,{method:body===undefined?"GET":"POST",redirect:"error",signal:AbortSignal.timeout(20000),headers:{...(body===undefined?{}:{"Content-Type":"application/json"}),...(auth&&cookie?{Cookie:cookie}:{})},...(body===undefined?{}:{body:JSON.stringify(body)})})
+  const payload=await r.json()
+  if(!r.ok)throw new Error(r.status+" "+(payload.error??"REQUEST_FAILED")+" · "+(payload.meta?.requestId??""))
+  return {payload,session:r.headers.get("set-cookie")?.split(";")[0]}
+}
+const write=async(action,args)=>(await call("/api/qa",{action,...args})).payload
+tool("qa_capabilities","List safe local FinTest capabilities and supported automated suites",{},async()=>({workspaceTarget:"local-only",environment:"local-disposable",base,authentication:"synthetic .test learner",suites:["regression","browser"],guardrails:["No production","No arbitrary URL, shell, SQL or secrets","Imported reports labelled as supplied evidence","Human reviews merge and deploy"]}),true)
+tool("qa_read_contract","Read current OpenAPI contract from this checkout",{},async()=>({openapi:JSON.parse(await readFile(new URL("../public/openapi.json",import.meta.url),"utf8"))}),true)
+tool("qa_sign_in","Register or log into an existing synthetic learner workspace. Never use real credentials.",{action:z.enum(["login","register"]),email:z.string().regex(/^[a-z0-9._+-]+@[a-z0-9.-]+\.test$/i).max(120),password:z.string().min(8).max(128),name:z.string().max(60).optional()},async(args)=>{
+  if(activeRun||authenticating)throw new Error("Wait for the current agent operation")
+  authenticating=true
+  cookie=""
+  try{
+  if(args.action==="register"&&!args.name?.trim())throw new Error("Name is required for registration")
+  const r=await call("/api/auth",args,false)
+  if(!r.session?.startsWith("fintest_session="))throw new Error("No session cookie received")
+  cookie=r.session
+  return {user:r.payload.data,requestId:r.payload.meta.requestId}
+  }finally{authenticating=false}
+})
+tool("qa_workspace","Read requirements, cases, runs, results, bugs and releases for the signed-in learner",{},async()=>(await call("/api/qa")).payload,true)
+tool("qa_create_requirement","Create a draft requirement",{title:short,specification:long},a=>write("requirement.create",a))
+tool("qa_set_requirement_status","Set requirement status",{id,status:z.enum(["DRAFT","READY"])},a=>write("requirement.status",a))
+tool("qa_create_case","Create a traceable test case. Leave postconditions blank for read-only cases.",{requirementId:id,title:short,preconditions:optionalText,steps:long,expected:long,postconditions:optionalText,priority:severity,automationRef:z.string().max(500).optional()},a=>write("case.create",a))
+tool("qa_create_release","Create a release test plan, not deployment",{title:short,notes:optionalText},a=>write("release.create",a))
+tool("qa_create_run","Create a manual test run",{title:short,environment:z.enum(["LOCAL","QA","STAGE"]),releaseId:id.optional()},a=>write("run.create",a))
+tool("qa_record_result","Record a manual result, including concrete evidence; no duplicate case in a run",{runId:id,caseId:id,status:outcomes,evidence:z.string().max(2000).optional(),requestId:id.optional()},a=>write("result.record",a))
+tool("qa_create_bug","Create bug from a failed run result",{resultId:id,title:short,steps:long,expected:long,actual:long,severity},a=>write("bug.create",a))
+tool("qa_update_bug_status","Move a defect through triage. VERIFIED requires a later PASSED result for the same case.",{id,status:z.enum(["OPEN","IN_PROGRESS","FIXED","VERIFIED"]),retestResultId:id.optional()},a=>write("bug.status",a))
+tool("qa_run_automated","Run one implemented local suite and import its actual JSON evidence into the current learner workspace. Browser requires built app and Chromium.",{suite:z.enum(["regression","browser"]),releaseId:id.optional()},async({suite,releaseId})=>{
+  if(activeRun||authenticating)throw new Error("A suite or authentication is already running")
+  activeRun=true
+  const sessionAtStart=cookie
+  try{
+    await call("/api/qa")
+    let stdout
+    const env={PATH:process.env.PATH??"",HOME:process.env.HOME??"",TZ:"UTC",NODE_NO_WARNINGS:"1",...(process.env.PLAYWRIGHT_BROWSERS_PATH?{PLAYWRIGHT_BROWSERS_PATH:process.env.PLAYWRIGHT_BROWSERS_PATH}:{}),...(process.env.FINTEST_CHROMIUM_PATH?{FINTEST_CHROMIUM_PATH:process.env.FINTEST_CHROMIUM_PATH}:{})}
+    try{({stdout}=await exec(process.execPath,["scripts/qa-agent.mjs","run",suite],{cwd:root,env,timeout:160000,maxBuffer:4*1024*1024}))}
+    catch(e){stdout=e.stdout}
+    let report
+    try{report=JSON.parse(stdout)}catch{throw new Error("Runner produced no valid report")}
+    if(!report.checks?.length)throw new Error("No actual checks executed; no report imported")
+    const sanitized={...report,checks:report.checks.map(c=>({...c,...(c.error?{error:String(c.error).slice(0,2000)}:{})}))}
+    if(cookie!==sessionAtStart)throw new Error("Session changed; results not imported")
+    const imported=await write("report.import",{report:sanitized,...(releaseId?{releaseId}:{})})
+    return {run:imported.data,requestId:imported.meta.requestId,report:sanitized}
+  }finally{activeRun=false}
+})
+await server.connect(new StdioServerTransport())

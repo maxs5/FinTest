@@ -160,7 +160,9 @@ export function AppShell({
             </div>
             <div className="min-w-0 flex-1">
               <p className="truncate text-xs font-semibold">FinTest Core</p>
-              <p className="text-[10px] text-sidebar-muted">v1.8.0 · Preview</p>
+              <p className="text-[10px] text-sidebar-muted">
+                QA training workspace
+              </p>
             </div>
             <ChevronDown size={15} className="text-sidebar-muted" />
           </button>

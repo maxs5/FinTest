@@ -8,8 +8,9 @@ import {
 } from "./lab-service.ts"
 
 import { createPaymentService } from "./payment-service.ts"
+import { createQaService } from "./qa-service.ts"
 
-export type Endpoint = "auth" | "accounts" | "transactions" | "transfers" | "logs" | "cards" | "payments" | "exchange" | "scenarios"
+export type Endpoint = "auth" | "accounts" | "transactions" | "transfers" | "logs" | "cards" | "payments" | "exchange" | "scenarios" | "qa"
 type ParsedRequest = IncomingMessage & { body?: unknown }
 const cookieName = "fintest_session"
 function sessionToken(req: IncomingMessage) {
@@ -26,7 +27,7 @@ function cookie(token: string, secure: boolean, maxAge: number) {
     secure ? "; Secure" : ""
   }`
 }
-async function body(req: ParsedRequest): Promise<Row> {
+async function body(req: ParsedRequest, maxBytes = 8192): Promise<Row> {
   if (!req.headers["content-type"]?.startsWith("application/json"))
     throw new LabError(415, "JSON_REQUIRED")
   let value = req.body
@@ -34,7 +35,8 @@ async function body(req: ParsedRequest): Promise<Row> {
     let raw = ""
     for await (const chunk of req) {
       raw += String(chunk)
-      if (raw.length > 8192) throw new LabError(413, "BODY_TOO_LARGE")
+      if (Buffer.byteLength(raw) > maxBytes)
+        throw new LabError(413, "BODY_TOO_LARGE")
     }
     try {
       value = JSON.parse(raw)
@@ -52,7 +54,7 @@ async function body(req: ParsedRequest): Promise<Row> {
     !value ||
     typeof value !== "object" ||
     Array.isArray(value) ||
-    JSON.stringify(value).length > 8192
+    Buffer.byteLength(JSON.stringify(value)) > maxBytes
   )
     throw new LabError(400, "INVALID_JSON")
   return value as Row
@@ -66,6 +68,7 @@ export function makeHandler(
 ) {
   const service = createLabService(db)
   const paymentService = createPaymentService(db)
+  const qaService = createQaService(db)
   const faults =
     allowFaults &&
     process.env.VERCEL !== "1" &&
@@ -86,7 +89,9 @@ export function makeHandler(
           ? ["GET", "POST", "DELETE"]
           : endpoint === "transfers"
             ? ["POST"]
-            : ["cards", "payments", "exchange", "scenarios"].includes(endpoint)
+            : ["cards", "payments", "exchange", "scenarios", "qa"].includes(
+                  endpoint,
+                )
               ? ["GET", "POST"]
               : ["GET"]
       if (!allowed.includes(method)) {
@@ -149,6 +154,21 @@ export function makeHandler(
           data: await service.logs(user.id),
           meta: { requestId },
         })
+      if (endpoint === "qa") {
+        if (method === "GET")
+          return send(200, {
+            data: await qaService.workspace(user.id),
+            meta: { requestId },
+          })
+        return send(200, {
+          data: await qaService.write(
+            user.id,
+            await body(req, 65536),
+            requestId,
+          ),
+          meta: { requestId },
+        })
+      }
       if (endpoint === "cards") {
         if (method === "GET")
           return send(200, {

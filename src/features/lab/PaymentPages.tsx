@@ -494,10 +494,25 @@ export function AgentQA() {
           <p className="mt-3 text-sm text-muted">
             {scenario.loading
               ? "Checking availability…"
-              : "Fault injection is available only in the local disposable lab. It is disabled in hosted environments."}
+              : "Fault injection is available only in the local lab. It is disabled in hosted environments."}
           </p>
         )}
         <ErrorText message={error} />
+      </Card>
+      <Card className="p-5">
+        <h2 className="font-semibold">Connect a local AI agent (MCP)</h2>
+        <p className="mt-2 text-sm">
+          Start pnpm lab:workspace to retain your synthetic data. Add the stdio
+          MCP server to a compatible AI client using node and the absolute path
+          to scripts/qa-mcp.mjs. Sign in with the same fictional .test learner
+          as the web UI.
+        </p>
+        <code className="mt-3 block text-sm">pnpm qa:mcp</code>
+        <p className="mt-2 text-sm text-muted">
+          Tools read the OpenAPI contract, create requirements and cases, run
+          real tests, import the results and register defects. Remote MCP and
+          autonomous model orchestration are not deployed yet.
+        </p>
       </Card>
       <Card className="p-5">
         <h2 className="font-semibold">Agent workflow</h2>

@@ -1,6 +1,5 @@
 import {
   Component,
-  lazy,
   Suspense,
   useEffect,
   useState,
@@ -27,32 +26,7 @@ import {
   AgentQA,
 } from "./features/lab/PaymentPages"
 
-const BugsPage = lazy(() =>
-  import("./pages/Quality").then((module) => ({ default: module.BugsPage })),
-)
-const EnvironmentsPage = lazy(() =>
-  import("./pages/Quality").then((module) => ({
-    default: module.EnvironmentsPage,
-  })),
-)
-const QADashboard = lazy(() =>
-  import("./pages/Quality").then((module) => ({ default: module.QADashboard })),
-)
-const ReportsPage = lazy(() =>
-  import("./pages/Quality").then((module) => ({
-    default: module.ReportsPage,
-  })),
-)
-const TestRunsPage = lazy(() =>
-  import("./pages/Quality").then((module) => ({
-    default: module.TestRunsPage,
-  })),
-)
-const WorkspaceList = lazy(() =>
-  import("./pages/Quality").then((module) => ({
-    default: module.WorkspaceList,
-  })),
-)
+import { LiveQAWorkspace } from "./features/lab/QaWorkspace"
 
 const pageIds: PageId[] = [
   "overview",
@@ -206,15 +180,15 @@ export default function App() {
     cards: <LiveCards />,
     payments: <LivePayments />,
     exchange: <LiveExchange />,
-    "qa-dashboard": <QADashboard />,
-    requirements: <WorkspaceList kind="requirements" />,
-    "test-cases": <WorkspaceList kind="test-cases" />,
-    "test-runs": <TestRunsPage />,
-    bugs: <BugsPage />,
-    releases: <WorkspaceList kind="releases" />,
+    "qa-dashboard": <LiveQAWorkspace key="qa-dashboard" kind="qa-dashboard" />,
+    requirements: <LiveQAWorkspace key="requirements" kind="requirements" />,
+    "test-cases": <LiveQAWorkspace key="test-cases" kind="test-cases" />,
+    "test-runs": <LiveQAWorkspace key="test-runs" kind="test-runs" />,
+    bugs: <LiveQAWorkspace key="bugs" kind="bugs" />,
+    releases: <LiveQAWorkspace key="releases" kind="releases" />,
     api: <LiveApiPlayground />,
-    environments: <EnvironmentsPage />,
-    reports: <ReportsPage />,
+    environments: <LiveQAWorkspace key="environments" kind="environments" />,
+    reports: <LiveQAWorkspace key="reports" kind="reports" />,
     logs: <LiveLogs />,
     "agent-qa": <AgentQA />,
   }
@@ -230,23 +204,6 @@ export default function App() {
         {sessionError && (
           <p role="alert" className="text-danger">
             {sessionError}
-          </p>
-        )}
-        {![
-          "overview",
-          "accounts",
-          "activity",
-          "transfer",
-          "cards",
-          "payments",
-          "exchange",
-          "agent-qa",
-          "api",
-          "logs",
-        ].includes(page) && (
-          <p className="mb-4 rounded-xl bg-warning-soft p-3 text-sm text-warning">
-            Design preview only. This section is not connected to the banking
-            backend yet.
           </p>
         )}
         <Suspense fallback={<PageLoader />}>{pages[page]}</Suspense>

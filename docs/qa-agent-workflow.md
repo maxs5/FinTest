@@ -50,3 +50,6 @@ GitHub Actions запускает quality build, исполняемый регр
 3. Реальный QA Workspace (требования → кейсы → прогоны → баги → релиз), импорт JSON-отчётов.
 4. MCP/REST tools для безопасного доступа внешних агентов, типизированные capabilities и scope; ручное утверждение изменений.
 5. Агентный цикл анализа диффа, генерации тестов, исполнения и triage; внешние модели только по выбору владельца, без ложных «AI работает».
+
+## Stage 3 update
+The SQL workspace and local MCP stdio are implemented. Use `pnpm lab:workspace` to retain learner items, and `pnpm qa:mcp` from a compatible MCP client. Tool discovery, actual scoped API writes, regression and import are integration-tested; see [qa-mcp.md](qa-mcp.md). Remote OAuth/MCP and autonomous external LLM orchestration are still next-stage work.

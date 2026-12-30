@@ -45,3 +45,7 @@ Read docs/qa-agent-workflow.md and public/openapi.json before adding tests.
 Only synthetic data. Execute regression with `pnpm --silent qa:agent run regression`.
 Record actual evidence, do not invent results or relax assertions. Never access production databases from tests,
 never merge or deploy without approval. Use separate branches, local disposable fixture, and preserve existing scope.
+
+Use docs/qa-mcp.md for actual QA tool operations; report imports are labelled supplied evidence.
+Do not use real credentials or production endpoints. Local workspace data persists separately;
+all automated tests must use disposable data or a temporary directory. No direct merge or deploy.

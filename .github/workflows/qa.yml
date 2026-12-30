@@ -28,6 +28,10 @@ jobs:
           name: qa-regression-report
           path: qa-report.json
           if-no-files-found: ignore
+      - name: Local workspace persistence
+        run: pnpm test:persistence
+      - name: MCP protocol and agent integration
+        run: pnpm test:mcp
       - name: Install browser
         run: pnpm exec playwright install --with-deps chromium
       - name: Browser E2E

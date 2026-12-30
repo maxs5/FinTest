@@ -70,3 +70,96 @@ test("UI-01: registration, freeze, payment replay and FX persist", async ({
       .balance,
   ).toBe("108.90000000")
 })
+
+test("UI-02: create linked requirement, case, run, failed result and defect", async ({
+  page,
+}) => {
+  await page.goto("/")
+  await page
+    .getByRole("button", { name: "Create account", exact: true })
+    .first()
+    .click()
+  await page.getByPlaceholder("Alex Lewis").fill("QA browser learner")
+  await page
+    .getByPlaceholder("alex@example.test")
+    .fill(randomUUID() + "@example.test")
+  await page
+    .getByPlaceholder("Practice password")
+    .fill("FakeBrowserPassword123")
+  await page
+    .locator("form")
+    .getByRole("button", { name: "Create account" })
+    .click()
+  await expect(page.getByRole("heading", { name: "Overview" })).toBeVisible()
+  await page.getByRole("button", { name: "Requirements", exact: true }).click()
+  await page.getByLabel("Requirement title").fill("Card restriction")
+  await page.getByLabel("Specification").fill("Frozen card cannot pay")
+  await page.getByRole("button", { name: "Create requirement" }).click()
+  await expect(
+    page.getByRole("heading", { name: "Card restriction" }),
+  ).toBeVisible()
+  await page.getByRole("button", { name: "Test cases", exact: true }).click()
+  await page
+    .getByRole("combobox", { name: "Requirement", exact: true })
+    .selectOption({ label: "Card restriction" })
+  await page.getByLabel("Case title").fill("Frozen card payment")
+  await page
+    .getByLabel("Steps", { exact: true })
+    .fill("Freeze card and submit payment")
+  await page
+    .getByLabel("Expected result", { exact: true })
+    .fill("409 CARD_NOT_ACTIVE")
+  await page.getByRole("combobox", { name: "Priority" }).selectOption("HIGH")
+  await page.getByRole("button", { name: "Create test case" }).click()
+  await expect(
+    page.getByRole("heading", { name: "Frozen card payment" }),
+  ).toBeVisible()
+  await page.getByRole("button", { name: "Test runs", exact: true }).click()
+  await page.getByLabel("Run title").fill("Manual smoke")
+  await page
+    .getByRole("combobox", { name: "Environment (manual declaration)" })
+    .selectOption("LOCAL")
+  await page.getByRole("button", { name: "Create manual run" }).click()
+  await expect(
+    page.getByRole("heading", { name: "Manual smoke" }),
+  ).toBeVisible()
+  await page
+    .getByRole("combobox", { name: "Manual run", exact: true })
+    .selectOption({ label: "Manual smoke" })
+  await page
+    .getByRole("combobox", { name: "Test case", exact: true })
+    .selectOption({ label: "Frozen card payment" })
+  await page
+    .getByRole("combobox", { name: "Actual outcome" })
+    .selectOption("FAILED")
+  await page
+    .getByLabel("Observed evidence (required except skipped)")
+    .fill("Observed 201 in simulated manual exercise")
+  await page.getByRole("button", { name: "Record manual result" }).click()
+  await expect(
+    page.locator("span").filter({ hasText: /^FAILED$/ }),
+  ).toBeVisible()
+  await page.getByRole("button", { name: "Bugs", exact: true }).click()
+  await page
+    .getByRole("combobox", { name: "Failed result", exact: true })
+    .selectOption({ label: "Frozen card payment" })
+  await page.getByLabel("Defect title").fill("Frozen card accepted")
+  await page.getByLabel("Reproduction steps").fill("Freeze then pay")
+  await page.getByLabel("Expected", { exact: true }).fill("409")
+  await page.getByLabel("Actual", { exact: true }).fill("201")
+  await page.getByRole("combobox", { name: "Severity" }).selectOption("HIGH")
+  await page
+    .getByRole("button", { name: "Create defect from failed result" })
+    .click()
+  await expect(
+    page.getByRole("heading", { name: "Frozen card accepted" }),
+  ).toBeVisible()
+  await page.reload()
+  await expect(
+    page.getByRole("heading", { name: "Frozen card accepted" }),
+  ).toBeVisible()
+  const w = await (await page.request.get("/api/qa")).json()
+  expect(w.data.bugs[0].result_id).toBe(w.data.results[0].id)
+  expect(w.data.results[0].case_id).toBe(w.data.cases[0].id)
+  expect(w.data.cases[0].requirement_id).toBe(w.data.requirements[0].id)
+})
