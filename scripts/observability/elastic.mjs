@@ -11,6 +11,14 @@ export function localOrigin(value,defaultPort){
   return target
 }
 
+export function verifyKibanaStatus(status){
+  // Kibana 9.6 returns a redacted status to anonymous callers by default.
+  // In our dedicated loopback lab status.allowAnonymous is explicitly enabled.
+  assert.equal(status.version?.number,elasticVersion,"Kibana version unavailable or wrong; enable full status only in the dedicated loopback lab")
+  assert.equal(status.status?.core?.elasticsearch?.level,"available","Kibana Elasticsearch service not ready")
+  assert.equal(status.status?.core?.savedObjects?.level,"available","Kibana saved objects service not ready")
+  return {version:status.version.number,overall:status.status.overall?.level}
+}
 export async function openElasticLab({elasticUrl,kibanaUrl}={}){
   if(process.env.VERCEL||process.env.FINTEST_ENVIRONMENT)throw Error("Log lab is local disposable only")
   const elastic=localOrigin(elasticUrl,19200),kibana=localOrigin(kibanaUrl,15601)
@@ -39,8 +47,7 @@ export async function openElasticLab({elasticUrl,kibanaUrl}={}){
   assert.equal(license.type,"basic","Trial and paid licenses are refused")
   assert.equal(license.status,"active")
   const status=await kb("/api/status")
-  assert.equal(status.version.number,elasticVersion,"Kibana version mismatch")
-  assert.equal(status.status.overall.level,"available","Kibana is not ready")
+  const kibanaStatus=verifyKibanaStatus(status)
   const props={
     "@timestamp":{type:"date"},runId:{type:"keyword"},requestId:{type:"keyword"},sourceRequestId:{type:"keyword"},operationId:{type:"keyword"},eventId:{type:"keyword"},
     component:{type:"keyword"},action:{type:"keyword"},level:{type:"keyword"},message:{type:"text"},
@@ -72,7 +79,7 @@ export async function openElasticLab({elasticUrl,kibanaUrl}={}){
     assert.ok(typeof dataViewId==="string"&&dataViewId.length>0)
     const {data_view:view}=await kb("/api/data_views/data_view/"+encodeURIComponent(dataViewId))
     assert.equal(view.title,index);assert.equal(view.timeFieldName,"@timestamp")
-    return {id:dataViewId,title:view.title,discoverUrl:kibana+"/app/discover",kibanaVersion:status.version.number}
+    return {id:dataViewId,title:view.title,discoverUrl:kibana+"/app/discover",kibanaVersion:kibanaStatus.version,kibanaOverallStatus:kibanaStatus.overall}
   }
   async function close(keep){
     if(keep)return {status:"KEPT",index,dataViewId}

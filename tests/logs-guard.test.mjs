@@ -1,6 +1,6 @@
 import test from "node:test"
 import assert from "node:assert/strict"
-import { localOrigin,openElasticLab } from "../scripts/observability/elastic.mjs"
+import { localOrigin,openElasticLab,verifyKibanaStatus } from "../scripts/observability/elastic.mjs"
 import { openDisposableBank } from "../scripts/disposable-bank.mjs"
 import { collectEvidence } from "../scripts/observability/scenario.mjs"
 
@@ -33,4 +33,12 @@ test("LOG-API-01: actual HTTP 503, database audit and worker correlation are pro
     assert.ok(!rows.some(r=>r.route==="/api/auth"||["email","password","payload","cookie","authorization","body"].some(k=>Object.hasOwn(r,k))))
     assert.ok(evidence.trace.ledger.length===1)
   }finally{await bank.close()}
+})
+
+
+test("LOG-GUARD-03: redacted Kibana status cannot prove service identity or saved object readiness",()=>{
+  assert.throws(()=>verifyKibanaStatus({status:{overall:{level:"available"}}}),/Kibana version unavailable/)
+  const valid={version:{number:"9.6.0"},status:{overall:{level:"degraded"},core:{elasticsearch:{level:"available"},savedObjects:{level:"available"}}}}
+  assert.deepEqual(verifyKibanaStatus(valid),{version:"9.6.0",overall:"degraded"})
+  assert.throws(()=>verifyKibanaStatus({...valid,status:{...valid.status,core:{...valid.status.core,savedObjects:{level:"unavailable"}}}}),/saved objects/)
 })

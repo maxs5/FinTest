@@ -51,13 +51,14 @@ server.port: 15601
 elasticsearch.hosts: ["http://127.0.0.1:19200"]
 path.data: "$DIR/kibana-data"
 telemetry.enabled: false
+status.allowAnonymous: true
 xpack.fleet.isAirGapped: true
 CONFIG
 wait_service(){
   local pid="$1" url="$2" log="$3" service="$4"
   for ((i=0;i<120;i++)); do
     if ! kill -0 "$pid" 2>/dev/null; then tail -35 "$log" >&2; exit 1; fi
-    if curl --noproxy '*' -fsS --max-time 2 "$url" 2>/dev/null | node -e 'let s="";process.stdin.on("data",x=>s+=x);process.stdin.on("end",()=>{try{const j=JSON.parse(s);process.exitCode=process.argv[1]==="elastic"?(j.cluster_name==="fintest-qa-logs"?0:1):(j.status?.overall?.level==="available"?0:1)}catch{process.exitCode=1}})' "$service"; then return; fi
+    if curl --noproxy '*' -fsS --max-time 2 "$url" 2>/dev/null | node -e 'let s="";process.stdin.on("data",x=>s+=x);process.stdin.on("end",()=>{try{const j=JSON.parse(s);process.exitCode=process.argv[1]==="elastic"?(j.cluster_name==="fintest-qa-logs"?0:1):(j.status?.core?.elasticsearch?.level==="available"&&j.status?.core?.savedObjects?.level==="available"?0:1)}catch{process.exitCode=1}})' "$service"; then return; fi
     sleep 1
   done
   tail -35 "$log" >&2; exit 1
