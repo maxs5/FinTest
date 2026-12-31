@@ -1,5 +1,18 @@
 // Presentation strings only; API values and user content remain unchanged.
 export const ruUi: Record<string, string> = {
+  "Candidate revision": "Версия релиз-кандидата",
+  "Both revisions run on this stand but have separate data and evidence. Your request stays in the editor when switching versions. No fix list is disclosed.":
+    "Обе версии запущены на этом стенде, но данные и доказательства разделены. При переключении версий запрос остаётся в редакторе. Список исправлений не раскрывается.",
+  "Actual environment:": "Фактическая среда:",
+  "Deployment:": "Тип развёртывания:",
+  "Actual build:": "Фактическая сборка:",
+  "Not reported": "Не указано",
+  "For a candidate bug marked Fixed, retest the same steps on the newer revision. Record a manual result with its new Request ID. Verify only if the actual result matches the requirement; otherwise reopen the bug.":
+    "После перевода дефекта в Fixed повторите те же шаги в новой версии. Запишите ручной результат с новым Request ID. Подтверждайте исправление только при совпадении с требованиями, иначе переоткройте дефект.",
+  "Build at request:": "Сборка на момент запроса:",
+  CANDIDATE_RETEST_EVIDENCE_REQUIRED:
+    "Для подтверждения исправления нужен новый Request ID из следующей версии: тот же запрос, выполненный после перевода дефекта в Fixed.",
+
   "Candidate bank summary": "Сводка учебного банка",
   "EUR balance": "Баланс EUR",
   "USD balance": "Баланс USD",

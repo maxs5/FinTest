@@ -295,7 +295,7 @@ export function LiveQAWorkspace({ kind }: { kind: Kind }) {
         e instanceof ApiError
           ? e.status +
               " " +
-              e.message +
+              tr(e.message) +
               (e.requestId ? " · " + e.requestId : "")
           : e instanceof Error
             ? e.message
@@ -832,6 +832,11 @@ export function LiveQAWorkspace({ kind }: { kind: Kind }) {
                         options={items(retests)}
                         optional
                       />
+                      <p className="text-xs text-muted">
+                        {tr(
+                          "For a candidate bug marked Fixed, retest the same steps on the newer revision. Record a manual result with its new Request ID. Verify only if the actual result matches the requirement; otherwise reopen the bug.",
+                        )}
+                      </p>
                       <Button type="submit" disabled={pending}>
                         {tr("Update status")}
                       </Button>

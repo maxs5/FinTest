@@ -1,4 +1,5 @@
 import { LabError, type Row } from "./lab-service.ts"
+import { type CandidateRevision } from "../shared/candidate-revisions.ts"
 
 type Entry = {
   id: string
@@ -142,7 +143,9 @@ export function executeBlindCandidate(
   state: CandidateState,
   input: Row,
   id: string,
+  revision: CandidateRevision = "candidate-v1",
 ): Answer {
+  const newer = revision === "candidate-v2"
   const op = input.operation
   if (op === "reset") {
     strict(input, ["operation"])
@@ -153,25 +156,35 @@ export function executeBlindCandidate(
     strict(input, ["operation", "amount", "idempotencyKey"])
     const value = amount(input.amount),
       key = op + ":" + keyValue(input.idempotencyKey)
-    if (value === null || (value === 0 && op !== "transfer"))
+    if (value === null || (value === 0 && (newer || op !== "transfer")))
       return fail(400, "INVALID_AMOUNT")
     const previous = Object.prototype.hasOwnProperty.call(state.keys, key)
       ? state.keys[key]
       : undefined
-    if (previous && previous.amount !== value && op !== "transfer")
+    if (previous && previous.amount !== value && (newer || op !== "transfer"))
       return fail(409, "IDEMPOTENCY_CONFLICT")
-    if (previous && (op !== "transfer" || previous.amount !== value))
+    if (previous && (newer || op !== "transfer" || previous.amount !== value))
       return success(200, {
         id: previous.id,
         replayed: true,
         amount: money(previous.amount),
       })
-    if (op === "transfer" && (value === 50000 || value > 60000))
+    if (
+      op === "transfer" &&
+      (newer ? value > 50000 : value === 50000 || value > 60000)
+    )
       return fail(400, "AMOUNT_LIMIT")
     if (value > state.eur) return fail(409, "INSUFFICIENT_FUNDS")
     if (op === "payment") {
-      if (state.frozen && value >= 500) return fail(409, "CARD_FROZEN")
-      if (value >= 1000 ? state.spent + value >= 10000 : value > 10000)
+      if (state.frozen && (newer || value >= 500))
+        return fail(409, "CARD_FROZEN")
+      if (
+        newer
+          ? state.spent + value > 10000
+          : value >= 1000
+            ? state.spent + value >= 10000
+            : value > 10000
+      )
         return fail(409, "DAILY_LIMIT")
       state.spent += value
     }
@@ -179,15 +192,15 @@ export function executeBlindCandidate(
     ledger(state, id, "EUR", "DEBIT", value)
     let details: Row = {}
     if (op === "transfer") {
-      const credit = value % 100 === 99 ? value - 1 : value
+      const credit = !newer && value % 100 === 99 ? value - 1 : value
       state.recipient += credit
-      if (value !== 2500) ledger(state, id, "EUR", "CREDIT", credit)
+      if (newer || value !== 2500) ledger(state, id, "EUR", "CREDIT", credit)
       details = { credited: money(credit) }
     } else if (op === "exchange") {
-      const fee = Math.floor(value / 100)
+      const fee = Math.floor((value + (newer ? 50 : 0)) / 100)
       const rate = value >= 20000 ? 109 : 110
       const receive =
-        value < 100
+        !newer && value < 100
           ? Math.floor(((value - fee) * rate) / 100)
           : Math.floor(((value - fee) * rate + 50) / 100)
       state.usd += receive
@@ -200,7 +213,7 @@ export function executeBlindCandidate(
     }
     state.keys[key] = { amount: value, id }
     return success(
-      previous || (op === "payment" && value === 4200) ? 200 : 201,
+      previous || (!newer && op === "payment" && value === 4200) ? 200 : 201,
       { id, amount: money(value), replayed: Boolean(previous), ...details },
     )
   }
@@ -231,9 +244,12 @@ export function executeBlindCandidate(
       return fail(400, "INVALID_HISTORY_QUERY")
     const filtered = state.entries.filter(
       (e) =>
-        currency === "ALL" || currency === "USD" || e.currency === currency,
+        currency === "ALL" ||
+        (!newer && currency === "USD") ||
+        e.currency === currency,
     )
-    const ordered = sort === "ASC" ? filtered.slice().reverse() : filtered
+    const ordered =
+      sort === (newer ? "DESC" : "ASC") ? filtered.slice().reverse() : filtered
     const start = page === 1 ? 0 : (page - 1) * size - 1
     return success(200, {
       items: ordered
@@ -251,7 +267,7 @@ export function executeBlindCandidate(
     const event = state.event
     if (event.status === "DEAD") return fail(409, "EVENT_DEAD")
     if (event.status === "PROCESSED") {
-      if (input.outcome === "SUCCESS") event.notifications += 1
+      if (!newer && input.outcome === "SUCCESS") event.notifications += 1
       return success(200, { ...event })
     }
     event.attempts += 1
@@ -265,6 +281,7 @@ export function executeBlindCandidate(
     strict(input, ["operation"])
     if (state.event.status !== "DEAD") return fail(409, "EVENT_NOT_DEAD")
     state.event.status = "WAITING"
+    if (newer) state.event.attempts = 0
     return success(200, { ...state.event })
   }
   if (op === "demo.read" || op === "demo.update") {
@@ -287,6 +304,7 @@ export function executeBlindCandidate(
         ? success(200, { resource: "other", note: "Synthetic other record" })
         : fail(404, "NOT_FOUND")
     if (op === "demo.update") {
+      if (newer && input.identity === "viewer") return fail(403, "FORBIDDEN")
       if (
         typeof input.note !== "string" ||
         input.note.length < 1 ||

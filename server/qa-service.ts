@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto"
+import { requireCandidateRetest } from "./candidate-retest.ts"
 import {
   LabError,
   type Database,
@@ -271,6 +272,13 @@ export function createQaService(db: Database) {
                 [candidate.id, bug.id, user],
               )
               if (!later.length) fail(409, "VALID_RETEST_REQUIRED")
+              await requireCandidateRetest(
+                tx,
+                user,
+                original,
+                candidate,
+                bug.fixed_at,
+              )
               retest = candidate.id
             }
             row = await update(tx, "qa_bugs", user, String(bug.id), {

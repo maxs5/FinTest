@@ -1,9 +1,11 @@
 import type { IncomingMessage, ServerResponse } from "node:http"
+import { buildIdentity } from "../server/build-identity.ts"
 
 type HealthResponse = {
   status: "ok"
   service: "fintest-api"
   timestamp: string
+  build: ReturnType<typeof buildIdentity>
 }
 
 export default function handler(req: IncomingMessage, res: ServerResponse) {
@@ -18,8 +20,12 @@ export default function handler(req: IncomingMessage, res: ServerResponse) {
     status: "ok",
     service: "fintest-api",
     timestamp: new Date().toISOString(),
+    build: buildIdentity(),
   }
 
-  res.writeHead(200, { "Content-Type": "application/json" })
+  res.writeHead(200, {
+    "Content-Type": "application/json",
+    "Cache-Control": "no-store",
+  })
   res.end(JSON.stringify(response))
 }

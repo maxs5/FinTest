@@ -13,16 +13,29 @@ import {
 } from "../../../shared/blind-candidate-contract"
 import { api } from "./client"
 import { TraceLink } from "./TraceLink"
+import {
+  candidateRevisions,
+  initialRevision,
+  type CandidateRevision,
+} from "../../../shared/candidate-revisions"
 
+type Build = {
+  environment: string
+  deploymentEnvironment: string | null
+  commit: string | null
+}
 type Call = {
   requestId: string
   input: Record<string, unknown>
   status: number
   data: Record<string, unknown>
   sequence: number
+  revision?: CandidateRevision
+  build?: Build
 }
 type Workspace = {
-  revision: string
+  revision: CandidateRevision
+  build: Build
   state: {
     balances: {
       EUR: string
@@ -57,12 +70,61 @@ type Catalog = {
 }
 const pretty = (value: unknown) => JSON.stringify(value, null, 2)
 
+function revisionFromLocation(): CandidateRevision {
+  const requested = new URLSearchParams(
+    window.location.hash.split("?")[1] ?? "",
+  ).get("revision")
+  return candidateRevisions.find((r) => r === requested) ?? initialRevision
+}
 export function BlindCandidateLab({ role }: { role?: string }) {
+  const [revision, setRevision] =
+    useState<CandidateRevision>(revisionFromLocation)
+  useEffect(() => {
+    const sync = () => setRevision(revisionFromLocation())
+    window.addEventListener("hashchange", sync)
+    return () => window.removeEventListener("hashchange", sync)
+  }, [])
+  function chooseRevision(value: CandidateRevision) {
+    setRevision(value)
+    window.location.hash = "/candidate?revision=" + value
+  }
+  const [operation, setOperation] = useState(0)
+  const [input, setInput] = useState(pretty(candidateOperations[0].input))
+  return (
+    <CandidateWorkspace
+      key={revision}
+      role={role}
+      revision={revision}
+      onRevision={chooseRevision}
+      operation={operation}
+      setOperation={setOperation}
+      input={input}
+      setInput={setInput}
+    />
+  )
+}
+
+type CandidateWorkspaceProps = {
+  role?: string
+  revision: CandidateRevision
+  onRevision: (value: CandidateRevision) => void
+  operation: number
+  setOperation: (value: number) => void
+  input: string
+  setInput: (value: string) => void
+}
+function CandidateWorkspace({
+  role,
+  revision,
+  onRevision,
+  operation,
+  setOperation,
+  input,
+  setInput,
+}: CandidateWorkspaceProps) {
   const tr = useTranslation()
   const [workspace, setWorkspace] = useState<Workspace | null>(null)
   const [catalog, setCatalog] = useState<Catalog | null>(null)
-  const [operation, setOperation] = useState(0)
-  const [input, setInput] = useState(pretty(candidateOperations[0].input))
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState("")
   const [response, setResponse] = useState<{
@@ -71,14 +133,15 @@ export function BlindCandidateLab({ role }: { role?: string }) {
   } | null>(null)
   const [confirmReset, setConfirmReset] = useState(false)
   const canSeeCatalog = role === "MENTOR"
+  const endpoint = "/api/candidate?revision=" + revision
   async function load() {
-    setWorkspace(await api<Workspace>("/api/candidate"))
+    setWorkspace(await api<Workspace>(endpoint))
   }
   useEffect(() => {
-    void api<Workspace>("/api/candidate")
+    void api<Workspace>(endpoint)
       .then(setWorkspace)
       .catch((e) => setError(String(e.message)))
-  }, [])
+  }, [endpoint])
   async function send(reset = false) {
     setError("")
     setBusy(true)
@@ -90,7 +153,7 @@ export function BlindCandidateLab({ role }: { role?: string }) {
         setError("Invalid JSON")
         return
       }
-      const res = await fetch("/api/candidate", {
+      const res = await fetch(endpoint, {
         method: "POST",
         credentials: "same-origin",
         headers: { "Content-Type": "application/json" },
@@ -110,7 +173,7 @@ export function BlindCandidateLab({ role }: { role?: string }) {
     setError("")
     setBusy(true)
     try {
-      setCatalog(await api<Catalog>("/api/candidate?view=catalog"))
+      setCatalog(await api<Catalog>(endpoint + "&view=catalog"))
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e))
     } finally {
@@ -126,6 +189,49 @@ export function BlindCandidateLab({ role }: { role?: string }) {
           "Explore a separate fictional bank release. Compare actual behavior with the requirements, collect evidence and report defects in QA Workspace. No solutions are provided in the learner view.",
         )}
       />
+      <Card className="p-4">
+        <label className="block text-sm font-semibold">
+          {tr("Candidate revision")}
+          <select
+            aria-label={tr("Candidate revision")}
+            className={inputClass + " mt-1"}
+            value={revision}
+            disabled={busy}
+            onChange={(e) => onRevision(e.target.value as CandidateRevision)}
+          >
+            {candidateRevisions.map((v) => (
+              <option key={v} value={v}>
+                {v}
+              </option>
+            ))}
+          </select>
+        </label>
+        <p className="mt-2 text-sm text-muted">
+          {tr(
+            "Both revisions run on this stand but have separate data and evidence. Your request stays in the editor when switching versions. No fix list is disclosed.",
+          )}
+        </p>
+        {workspace && (
+          <div className="mt-3 flex flex-wrap gap-2">
+            <Badge>
+              {tr("Actual environment:")} {workspace.build.environment}
+            </Badge>
+            <Badge>
+              {tr("Deployment:")}{" "}
+              {workspace.build.deploymentEnvironment ?? tr("Not reported")}
+            </Badge>
+            <p className="w-full rounded-lg bg-canvas p-2 text-xs break-all">
+              <strong>{tr("Actual build:")} </strong>
+              {workspace.build.commit ?? tr("Not reported")}
+            </p>
+          </div>
+        )}
+        <p className="mt-3 text-sm">
+          {tr(
+            "For a candidate bug marked Fixed, retest the same steps on the newer revision. Record a manual result with its new Request ID. Verify only if the actual result matches the requirement; otherwise reopen the bug.",
+          )}
+        </p>
+      </Card>
       {error && (
         <p
           role="alert"
@@ -203,9 +309,11 @@ export function BlindCandidateLab({ role }: { role?: string }) {
               <p className="text-sm text-muted">{tr("Recipient balance")}</p>
               <strong aria-label={tr("Recipient balance")}>
                 EUR{" "}
-                {Math.trunc(
-                  Number(workspace.state.balances.recipientEUR),
-                ).toFixed(2)}
+                {revision === "candidate-v2"
+                  ? workspace.state.balances.recipientEUR
+                  : Math.trunc(
+                      Number(workspace.state.balances.recipientEUR),
+                    ).toFixed(2)}
               </strong>
             </div>
             <div className="bg-canvas rounded-lg p-3">
@@ -229,7 +337,7 @@ export function BlindCandidateLab({ role }: { role?: string }) {
         <Card className="p-4 min-w-0">
           <h2 className="font-semibold">{tr("Candidate request")}</h2>
           <p className="text-sm text-muted mt-1">
-            <code>POST /api/candidate</code> ·{" "}
+            <code>POST {endpoint}</code> ·{" "}
             {tr("Edit the JSON payload and send a real HTTP request.")}
           </p>
           <label className="block mt-3 text-sm font-medium">
@@ -305,12 +413,16 @@ export function BlindCandidateLab({ role }: { role?: string }) {
             key={c.requestId}
           >
             <summary className="cursor-pointer text-sm font-medium">
-              #{c.sequence} · HTTP {c.status} · {String(c.input.operation)}
+              #{c.sequence} · {c.revision ?? revision} · HTTP {c.status} ·{" "}
+              {String(c.input.operation)}
             </summary>
             <p className="text-xs break-all mt-2">
               {tr("Request ID:")} <code>{c.requestId}</code>
             </p>
             <TraceLink requestId={c.requestId} />
+            <p className="text-xs text-muted break-all">
+              {tr("Build at request:")} {c.build?.commit ?? tr("Not reported")}
+            </p>
             <pre className="text-xs mt-2 whitespace-pre-wrap break-all">
               {pretty({ request: c.input, response: c.data })}
             </pre>

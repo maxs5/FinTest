@@ -1,4 +1,4 @@
-# Blind release-candidate training (candidate-v1)
+# Blind release-candidate training
 
 Open **Release candidate lab** inside the QA workspace. It is a separate fictional bank, not a switch that injects faults into the regular bank. Read the same public requirements a tester would use, send candidate requests via UI or Postman (POST /api/candidate with the session cookie), compare the actual response, projected balances, ledger or rendered summary, and attach a Request ID in a manual QA result and a bug report. There is no automatic grading or hidden answer in learner responses. The normal bank is the positive-control workspace; its rules and operating state are unchanged.
 
@@ -9,3 +9,13 @@ Reset restarts candidate state only, with the same revision. Each accepted comma
 The answer key is returned only to real active MENTOR sessions only (ADMIN is deliberately denied to preserve blind practice) after explicit reveal; it contains steps and expected/actual observations. It does not expose other learners' data; mentor access to student submissions remains independently governed by assignment. The learner UI, public specifications and MCP tools omit the manifest. This is a learning exercise, **not an anti-cheating examination boundary**: developers with repository access can inspect source and developer tests. Avoid sharing the answer key or source intentionally with students. It is not exposed by the learner-facing browser bundle or ordinary candidate API.
 
 Developer-only: `pnpm test:blind` checks each backend manifestation, positive controls, role restrictions, real audit trace, persistence and isolation on disposable PGlite. Playwright checks the real candidate UI presentation separately. A successful developer test means the seeded discrepancy was reproducible, not that the faulty release candidate meets its requirements. Version the engine and manifest together; do not alter the behavior of an already recorded revision.
+
+## Revisions and retest
+Both revisions are deployed within the **same** actual stand; they are isolated application behavior versions, not separate QA/STAGE infrastructures. Select `candidate-v1` or `candidate-v2`; default REST requests still select v1. The selected revision has separate balances, events, request quota and audit stream. The selected revision is persisted in the browser URL across a refresh; the request editor keeps its input when switching revisions. Each new request and trace identifies the actual revision and runtime build metadata; old audit entries with no recorded build remain unknown. `GET /api/health` and the candidate view report the actual environment and Git SHA if the host supplies it (otherwise unknown). No guessed build number and no automatic release approval.
+
+1. Create a requirement/test case and manually record a FAILED result on v1 with the actual Request ID.
+2. Create the bug; move OPEN → IN_PROGRESS → FIXED to simulate developer delivery. The label is a claim, not proof of a fix.
+3. Reset v2 if appropriate; reproduce the **same steps and request payload**. Keep actual response/trace evidence. A new run for the newer release records PASSED if the contract holds or FAILED otherwise.
+4. Verify only after a later PASSED result on the same case in a different manual run. For original candidate evidence the server additionally requires a real own request in the strictly newer revision, executed after FIXED, with exactly the same triggering command. If the behavior still violates the contract, reopen the bug. The system does not automatically decide PASSED/FAILED and does not reveal which defects were fixed.
+
+The mentor-only answer key is revision-scoped. The learner view has no changelog or answer key. The developer suite checks v1 compatibility and v2 corrections/residual defects without importing its manifest into the browser; the UI verifies independent state and rendering.

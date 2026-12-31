@@ -14,6 +14,7 @@ import { createTeamMentorService } from "./team-mentor-service.ts"
 import { createBankResetService } from "./bank-reset-service.ts"
 import { createQaService } from "./qa-service.ts"
 import { releaseReadiness } from "./release-readiness.ts"
+import { candidateRevision } from "./candidate-build.ts"
 import { createBlindCandidateService } from "./blind-candidate-service.ts"
 import { createPracticeService } from "./practice-service.ts"
 import { runConsistencyChecks } from "./consistency-service.ts"
@@ -196,22 +197,32 @@ export function makeHandler(
       if (endpoint === "candidate") {
         const query = new URL(req.url ?? "/api/candidate", "http://local")
           .searchParams
+        if (
+          [...query.keys()].some(
+            (key) => !["revision", "view"].includes(key),
+          ) ||
+          query.getAll("revision").length > 1 ||
+          query.getAll("view").length > 1 ||
+          (query.has("view") &&
+            (method !== "GET" || query.get("view") !== "catalog"))
+        )
+          throw new LabError(400, "INVALID_CANDIDATE_VIEW")
+        const revision = candidateRevision(query.get("revision"))
         if (method === "GET") {
-          if (
-            query.size &&
-            (query.size !== 1 || query.get("view") !== "catalog")
-          )
-            throw new LabError(400, "INVALID_CANDIDATE_VIEW")
           return send(200, {
             data:
               query.get("view") === "catalog"
-                ? await candidate.catalog(user.id, user.role)
-                : await candidate.overview(user.id),
+                ? await candidate.catalog(user.id, user.role, revision)
+                : await candidate.overview(user.id, revision),
             meta: { requestId },
           })
         }
-        if (query.size) throw new LabError(400, "INVALID_CANDIDATE_VIEW")
-        const result = await candidate.run(user.id, await body(req), requestId)
+        const result = await candidate.run(
+          user.id,
+          await body(req),
+          requestId,
+          revision,
+        )
         return send(result.status, {
           data: result.data,
           ...(result.status >= 400 ? { error: result.data.error } : {}),

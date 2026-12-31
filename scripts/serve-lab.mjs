@@ -5,6 +5,7 @@ import { resolve, sep, extname } from "node:path"
 import { fileURLToPath } from "node:url"
 import { unlinkSync } from "node:fs"
 import { openLocalDatabase } from "./local-db.mjs"
+import { buildIdentity } from "../server/build-identity.ts"
 import { makeHandler } from "../server/http.ts"
 
 const persistent=process.argv.includes("--workspace")
@@ -37,7 +38,7 @@ const server=createServer(async(req,res)=>{
     if(url.pathname==="/api/health"||url.pathname==="/api/db-health"){
       await pg.query("SELECT 1")
       res.setHeader("Content-Type","application/json")
-      return res.end(JSON.stringify({status:"ok",environment:mode}))
+      return res.end(JSON.stringify({status:"ok",environment:mode,build:buildIdentity()}))
     }
     if(url.pathname.startsWith("/api/")){res.statusCode=404;return res.end("Not found")}
     if(req.method!=="GET"&&req.method!=="HEAD"){res.statusCode=405;return res.end()}

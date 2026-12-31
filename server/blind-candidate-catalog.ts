@@ -290,3 +290,27 @@ export const blindDefects: Defect[] = [
     "Active",
   ),
 ]
+
+// A second revision deliberately fixes some reported discrepancies while leaving
+// others for real regression/retest. Never import this manifest from learner UI.
+export const correctedInV2 = new Set([
+  "BL-01",
+  "BL-02",
+  "BL-03",
+  "BL-04",
+  "BL-05",
+  "BL-06",
+  "BL-07",
+  "BL-08",
+  "BL-09",
+  "BL-10",
+  "BL-11",
+  "BL-12",
+  "BL-14",
+  "BL-15",
+  "BL-17",
+  "BL-20",
+  "BL-21",
+  "BL-22",
+  "BL-24",
+])

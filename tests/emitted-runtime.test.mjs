@@ -21,7 +21,7 @@ test("DEPLOY-01: emitted JS imports resolve and APIs fail closed without QA cred
     assert.deepEqual(errors,[])
     assert.equal(options.rewriteRelativeImportExtensions,true)
     await writeFile(join(temp,"package.json"),'{"type":"module"}')
-    for(const folder of ["api","server"]){
+    for(const folder of ["api","server","shared"]){
       await mkdir(join(temp,folder))
       for(const file of (await readdir(join(root,folder))).filter(n=>n.endsWith(".ts"))){
         const source=await readFile(join(root,folder,file),"utf8")
