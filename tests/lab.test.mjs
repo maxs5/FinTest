@@ -726,3 +726,75 @@ test("QA-LOGS: API accepts scoped imported logs suite and OpenAPI describes both
   assert.equal((await qa("report.import",{report})).body.data.replayed,true)
   assert.ok(!(await workspace(otherQa.cookie)).runs.some(r=>r.id===res.body.data.id))
 })
+
+// Separate disposable learner: actual persisted records, no writes from report generation.
+let readyUser, readyRelease, readyReq, readyCase, readyDraft, readyMissing, readyOther, readyOtherCase, readyBug
+const readyWrite=async(action,args)=>{
+ const r=await post("/api/qa",readyUser.cookie,{action,...args});assert.equal(r.status,200,JSON.stringify(r.body));return r.body.data
+}
+async function readyReport({releaseId=readyRelease.id,environment="QA",requirements=[readyReq.id],cookie=readyUser.cookie}={}){
+ const query=new URLSearchParams({report:"release-readiness",releaseId,environment});for(const id of requirements)query.append("requirementId",id)
+ return request("/api/qa?"+query,{cookie})
+}
+const readyResult=async(caseId,status,environment="QA",releaseId=readyRelease.id)=>{
+ const run=await readyWrite("run.create",{title:"Run "+status,environment,releaseId});return readyWrite("result.record",{runId:run.id,caseId,status,evidence:"Observed actual training outcome "+status})
+}
+test("READY-01: explicit requirements, missing cases and unexecuted tests block; foreign and invalid scopes denied",async()=>{
+ readyUser=await signup("readiness-user");assert.equal(readyUser.status,201)
+ readyRelease=await readyWrite("release.create",{title:"Release candidate"})
+ readyReq=await readyWrite("requirement.create",{title:"Payment replay",specification:"No duplicate debit"})
+ await readyWrite("requirement.status",{id:readyReq.id,status:"READY"})
+ readyCase=await readyWrite("case.create",{requirementId:readyReq.id,title:"Replay",steps:"Replay",expected:"Single debit",priority:"HIGH",automationRef:"readiness-auto"})
+ readyDraft=await readyWrite("requirement.create",{title:"Draft",specification:"Await clarification"})
+ readyMissing=await readyWrite("requirement.create",{title:"Missing case",specification:"Needs coverage"});await readyWrite("requirement.status",{id:readyMissing.id,status:"READY"})
+ const r=await readyReport({requirements:[readyReq.id,readyDraft.id,readyMissing.id]});assert.equal(r.status,200)
+ assert.deepEqual(r.body.data.summary.counts,{PASSED:0,FAILED:0,BLOCKED:0,SKIPPED:0,NOT_RUN:1})
+ assert.equal(r.body.data.decision,"BLOCKED");assert.equal(r.body.data.summary.covered,1)
+ for(const code of ["DRAFT_REQUIREMENT","MISSING_CASES","INCOMPLETE_OR_FAILED"])assert.ok(r.body.data.blockers.includes(code))
+ assert.equal((await readyReport({requirements:[]})).status,400)
+ assert.equal((await readyReport({requirements:[readyReq.id,readyReq.id]})).status,400)
+ assert.equal((await readyReport({environment:"PROD"})).status,400)
+ assert.equal((await readyReport({cookie:bob.cookie})).status,404)
+ assert.equal((await readyReport({requirements:[requirement.id]})).status,404)
+ assert.equal((await readyReport({releaseId:release.id})).status,404)
+ assert.equal((await request("/api/qa?report=other",{cookie:readyUser.cookie})).status,400)
+})
+test("READY-02: exact release and environment; outside-scope results excluded; latest failure counts once",async()=>{
+ readyOther=await readyWrite("requirement.create",{title:"Out of scope",specification:"Unrelated"});await readyWrite("requirement.status",{id:readyOther.id,status:"READY"})
+ readyOtherCase=await readyWrite("case.create",{requirementId:readyOther.id,title:"Other",steps:"Check",expected:"Pass",priority:"LOW"})
+ await readyResult(readyCase.id,"PASSED","LOCAL")
+ const otherRelease=await readyWrite("release.create",{title:"Different version"});await readyResult(readyCase.id,"PASSED","QA",otherRelease.id)
+ await readyResult(readyOtherCase.id,"FAILED")
+ assert.equal((await readyReport()).body.data.summary.counts.NOT_RUN,1)
+ await readyResult(readyCase.id,"PASSED")
+ const failed=await readyResult(readyCase.id,"FAILED")
+ const r=(await readyReport()).body.data;assert.equal(r.summary.counts.FAILED,1);assert.equal(r.summary.counts.PASSED,0);assert.equal(r.summary.excludedResults,1);assert.equal(r.matrix[0].cases[0].latest.id,failed.id)
+ readyBug=await readyWrite("bug.create",{resultId:failed.id,title:"Replay defect",steps:"Retry",expected:"Single debit",actual:"Two debits",severity:"HIGH"})
+})
+test("READY-03: passing retest cannot hide open blocker; verified defect and scoped manual pass yield only human review",async()=>{
+ await readyWrite("bug.status",{id:readyBug.id,status:"IN_PROGRESS"});await readyWrite("bug.status",{id:readyBug.id,status:"FIXED"})
+ const passed=await readyResult(readyCase.id,"PASSED")
+ let r=(await readyReport()).body.data;assert.equal(r.summary.counts.PASSED,1);assert.equal(r.summary.blockingDefects,1);assert.equal(r.decision,"BLOCKED");assert.ok(r.blockers.includes("BLOCKING_DEFECT"))
+ await readyWrite("bug.status",{id:readyBug.id,status:"VERIFIED",retestResultId:passed.id})
+ r=(await readyReport()).body.data;assert.equal(r.decision,"READY_FOR_REVIEW");assert.equal(r.summary.blockingDefects,0);assert.equal(r.matrix[0].cases[0].latest.source,"MANUAL")
+})
+test("READY-04: imported pass requires review; unlinked nonpass blocks; report does not mutate workspace",async()=>{
+ const {randomUUID}=await import("node:crypto")
+ await readyWrite("report.import",{releaseId:readyRelease.id,report:{runId:randomUUID(),suite:"regression",environment:"local-disposable-pglite",checks:[{name:"readiness-auto",status:"passed"}]}})
+ let r=(await readyReport({environment:"LOCAL"})).body.data;assert.equal(r.decision,"REVIEW_REQUIRED");assert.ok(r.review.includes("IMPORTED_PASS"));assert.equal(r.matrix[0].cases[0].latest.source,"IMPORTED")
+ await readyWrite("report.import",{releaseId:readyRelease.id,report:{runId:randomUUID(),suite:"regression",environment:"local-disposable-pglite",checks:[{name:"unknown failed check",status:"failed",error:"Actual failure"}]}})
+ const before=(await request("/api/qa",{cookie:readyUser.cookie})).body.data
+ r=(await readyReport({environment:"LOCAL"})).body.data;assert.equal(r.decision,"BLOCKED");assert.ok(r.blockers.includes("UNLINKED_NONPASS"));assert.equal(r.unmappedNonpass[0].title,"unknown failed check")
+ assert.equal((await readyReport()).body.data.decision,"READY_FOR_REVIEW")
+ assert.deepEqual((await request("/api/qa",{cookie:readyUser.cookie})).body.data,before)
+})
+test("READY-05: skipped/blocked outcomes never pass; lower severity remains a review item",async()=>{
+ await readyResult(readyOtherCase.id,"SKIPPED")
+ let r=(await readyReport({requirements:[readyOther.id]})).body.data;assert.equal(r.summary.counts.SKIPPED,1);assert.equal(r.decision,"BLOCKED")
+ await readyResult(readyOtherCase.id,"BLOCKED")
+ r=(await readyReport({requirements:[readyOther.id]})).body.data;assert.equal(r.summary.counts.BLOCKED,1);assert.equal(r.decision,"BLOCKED")
+ const failed=await readyResult(readyOtherCase.id,"FAILED")
+ await readyWrite("bug.create",{resultId:failed.id,title:"Lower priority issue",steps:"Observe",expected:"A",actual:"B",severity:"LOW"})
+ await readyResult(readyOtherCase.id,"PASSED")
+ r=(await readyReport({requirements:[readyOther.id]})).body.data;assert.equal(r.summary.counts.PASSED,1);assert.equal(r.summary.blockingDefects,0);assert.equal(r.decision,"REVIEW_REQUIRED");assert.ok(r.review.includes("OTHER_OPEN_DEFECT"))
+})

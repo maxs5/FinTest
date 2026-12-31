@@ -170,6 +170,17 @@ test("AGENT-05: actual UI REST read sees agent work, another learner cannot see 
   assert.equal(ws.runs.find(r => r.id === imported.id).release_id, release.id)
   assert.equal(ws.results.find(r => r.id === manualResult.id).request_id, requestId)
   assert.equal(ws.bugs.find(b => b.id === bug.id).status, "OPEN")
+  const scope = { releaseId: release.id, environment: "QA", requirementIds: [candidateCase.requirement_id] }
+  const report = (await call("qa_release_readiness", scope)).data
+  assert.equal(report.decision, "BLOCKED")
+  assert.equal(report.summary.counts.FAILED, 1)
+  assert.equal(report.summary.counts.NOT_RUN, 1)
+  const query = new URLSearchParams({ report: "release-readiness", releaseId: scope.releaseId, environment: scope.environment, requirementId: scope.requirementIds[0] })
+  const viaUi = (await rest("/api/qa?" + query, { cookie: ownerCookie })).data
+  assert.deepEqual(viaUi.matrix, report.matrix)
+  assert.equal(viaUi.decision, report.decision)
+  assert.equal((await rest("/api/qa?" + query, { cookie: otherCookie, expected: 404 })).data, undefined)
+
   const other = (await rest("/api/qa", { cookie: otherCookie })).data
   assert.equal(other.cases.length, 0)
   assert.equal(other.bugs.length, 0)

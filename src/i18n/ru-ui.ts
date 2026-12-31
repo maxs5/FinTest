@@ -322,6 +322,47 @@ export const ruUi: Record<string, string> = {
   None: "Не выбрано",
   "Select…": "Выбрать…",
   "Requirement coverage": "Покрытие требований",
+  "Release readiness and coverage": "Готовность релиза и покрытие",
+  "Select a release, declared test environment and requirements. All their linked cases enter the scope. This read-only report is never deployment approval.":
+    "Выберите релиз, указанную тестовую среду и требования. Все связанные с ними кейсы попадут в отчёт. Это отчёт для анализа, а не разрешение на деплой.",
+  "Release plan": "План релиза",
+  "Test environment": "Тестовая среда",
+  "Requirements in scope": "Требования в области проверки",
+  "Select all requirements": "Выбрать все требования",
+  "Clear selection": "Очистить выбор",
+  "Generate release report": "Сформировать отчёт о релизе",
+  "A selected requirement is not READY.":
+    "Выбранное требование ещё не готово (READY).",
+  "A selected requirement has no test cases.":
+    "Для выбранного требования нет тест-кейсов.",
+  "A scoped case failed, was blocked, skipped or not run.":
+    "Кейс не пройден, заблокирован, пропущен или не выполнен.",
+  "An unresolved HIGH or CRITICAL defect affects the scope.":
+    "В области проверки есть незакрытый дефект HIGH или CRITICAL.",
+  "An unlinked non-passing result needs investigation.":
+    "Есть невыполненная или неуспешная проверка без связи с тест-кейсом.",
+  "At least one latest pass is imported, not independently verified.":
+    "Есть успешно импортированные результаты без независимого подтверждения.",
+  "At least one manual pass has no evidence or Request ID.":
+    "Есть ручной результат PASSED без доказательств или Request ID.",
+  "An unresolved lower-severity defect needs review.":
+    "Есть незакрытый дефект меньшей критичности.",
+  "Release blocked": "Релиз заблокирован",
+  "Evidence review required": "Нужно проверить доказательства",
+  "Ready for human review": "Готов к рассмотрению человеком",
+  PASSED: "Пройдено",
+  FAILED: "Не пройдено",
+  BLOCKED: "Заблокировано",
+  SKIPPED: "Пропущено",
+  "Not run": "Не выполнено",
+  "Unlinked results": "Несвязанные результаты",
+  "Outside-scope results": "Результаты вне области проверки",
+  "The environment is declared by the tester. Results and evidence are not independently signed release approval.":
+    "Среду указывает тестировщик. Результаты и доказательства не являются независимо подтверждённым разрешением на выпуск.",
+  "Requirement traceability matrix": "Матрица трассировки требований",
+  "No linked test cases.": "Нет связанных тест-кейсов.",
+  "Unresolved scoped defects": "Незакрытые дефекты в области проверки",
+  "Unlinked non-passing results": "Несвязанные неуспешные проверки",
   "Requirements with at least one linked case":
     "Требования хотя бы с одним связанным кейсом",
   Results: "Результаты",

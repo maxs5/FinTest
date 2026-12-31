@@ -214,6 +214,11 @@ test("REMOTE-04: SDK discovers authorization, registers itself, uses consent and
       const result=await connected.callTool({name:"qa_run_consistency",arguments:{}})
       assert.equal(result.isError??false,false)
       assert.equal(result.structuredContent.data.status,"PASSED_WITH_SKIPS")
+      const qa=createQaService(db)
+      const req=await qa.write(learner.id,{action:"requirement.create",title:"Read-only review",specification:"No writes via agent"},randomUUID())
+      const rel=await qa.write(learner.id,{action:"release.create",title:"Read-only review"},randomUUID())
+      const readiness=await connected.callTool({name:"qa_release_readiness",arguments:{releaseId:rel.id,environment:"QA",requirementIds:[req.id]}})
+      assert.equal(readiness.isError??false,false);assert.equal(readiness.structuredContent.data.decision,"BLOCKED")
       const denied=await connected.callTool({name:"qa_start_ticket",arguments:{taskKey:"INC-101"}})
       assert.equal(denied.isError,true)
     }finally{await connected.close()}

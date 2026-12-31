@@ -85,3 +85,5 @@ pnpm --silent qa:agent run browser
 Локальная лаборатория логов: [Elasticsearch/Kibana](logs-lab.md). Инструмент qa_run_automated с suite=logs работает только на отдельном loopback Basic стеке; remote может импортировать предоставленный отчёт. Реальные HTTP/audit/consumer события и Request ID; без доступа к сервисам прогон не объявляет успех.
 
 Новый сквозной сценарий внешнего SDK и готовое задание пользовательскому AI-клиенту: [приёмка агента](agent-acceptance.md). `pnpm --silent qa:acceptance` не требует подключения аккаунта модели.
+
+`qa_release_readiness` — read-only отчёт по явно выбранным требованиям, релизу и среде. [Правила готовности релиза](release-readiness.md).

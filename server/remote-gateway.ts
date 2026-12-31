@@ -12,6 +12,7 @@ import { requireBearerAuth } from "@modelcontextprotocol/sdk/server/auth/middlew
 import { z } from "zod"
 import { createOAuthProvider } from "./oauth-provider.ts"
 import { createQaService } from "./qa-service.ts"
+import { releaseReadiness, releaseEnvironments } from "./release-readiness.ts"
 import { createPracticeService } from "./practice-service.ts"
 import { readTrace } from "./trace-service.ts"
 import { runConsistencyChecks } from "./consistency-service.ts"
@@ -128,6 +129,23 @@ function makeRemoteServer(db: Database, user: string, scopes: string[]) {
     "Read only the authenticated learner's QA workspace",
     {},
     async () => ({ data: await service.workspace(user) }),
+  )
+  tool(
+    "qa_release_readiness",
+    "Read-only release coverage and risk review for explicit owned requirement IDs and declared environment. Never authorizes deployment.",
+    {
+      releaseId: id,
+      environment: z.enum(releaseEnvironments),
+      requirementIds: z.array(id).min(1).max(60),
+    },
+    async (args) => ({
+      data: releaseReadiness(
+        await service.workspace(user),
+        args.releaseId,
+        args.environment,
+        args.requirementIds,
+      ),
+    }),
   )
   tool(
     "qa_read_trace",

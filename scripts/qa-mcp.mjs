@@ -59,6 +59,10 @@ tool("qa_candidate_request","Execute one isolated candidate request. Returns act
   return {httpStatus:r.status,...r.payload}
 })
 tool("qa_submit_ticket","Submit real linked manual result and optional bug. Submission is not an automatic pass.",{taskKey,resultId:id,bugId:id.optional()},async a=>(await call("/api/practice",{action:"submit",...a})).payload)
+tool("qa_release_readiness","Read-only coverage and risk review for an explicit release, declared environment and owned requirement IDs. Not deployment approval.",{releaseId:id,environment:z.enum(["LOCAL","QA","STAGE"]),requirementIds:z.array(id).min(1).max(60)},async a=>{
+  const query=new URLSearchParams({report:"release-readiness",releaseId:a.releaseId,environment:a.environment});for(const id of a.requirementIds)query.append("requirementId",id)
+  return (await call("/api/qa?"+query)).payload
+},true)
 tool("qa_workspace","Read requirements, cases, runs, results, bugs and releases for the signed-in learner",{},async()=>(await call("/api/qa")).payload,true)
 tool("qa_create_requirement","Create a draft requirement",{title:short,specification:long},a=>write("requirement.create",a))
 tool("qa_set_requirement_status","Set requirement status",{id,status:z.enum(["DRAFT","READY"])},a=>write("requirement.status",a))

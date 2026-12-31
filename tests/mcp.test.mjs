@@ -102,3 +102,15 @@ test("MCP-04: practice agent executes actual candidate requests and submits trac
  const progress=(await call("qa_list_practice")).data.progress.find(x=>x.task_key==="INC-101")
  assert.equal(progress.bug_id,bug.id)
 })
+
+test("MCP-05: local agent reads scoped release readiness through the same REST API",async()=>{
+ await call("qa_sign_in",{action:"register",email:"mcp-readiness@example.test",password,name:"Readiness learner"})
+ const release=(await call("qa_create_release",{title:"Local readiness"})).data
+ const requirement=(await call("qa_create_requirement",{title:"Local requirement",specification:"Check"})).data
+ await call("qa_set_requirement_status",{id:requirement.id,status:"READY"})
+ await call("qa_create_case",{requirementId:requirement.id,title:"Local case",steps:"Check",expected:"Pass",priority:"HIGH"})
+ const r=(await call("qa_release_readiness",{releaseId:release.id,environment:"LOCAL",requirementIds:[requirement.id]})).data
+ assert.equal(r.decision,"BLOCKED");assert.equal(r.summary.counts.NOT_RUN,1)
+ const listed=(await client.listTools()).tools.find(t=>t.name==="qa_release_readiness")
+ assert.equal(listed.annotations.readOnlyHint,true)
+})

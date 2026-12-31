@@ -13,6 +13,7 @@ import { createTeamAdminService } from "./team-admin-service.ts"
 import { createTeamMentorService } from "./team-mentor-service.ts"
 import { createBankResetService } from "./bank-reset-service.ts"
 import { createQaService } from "./qa-service.ts"
+import { releaseReadiness } from "./release-readiness.ts"
 import { createPracticeService } from "./practice-service.ts"
 import { runConsistencyChecks } from "./consistency-service.ts"
 import { readTrace } from "./trace-service.ts"
@@ -254,11 +255,26 @@ export function makeHandler(
         })
       }
       if (endpoint === "qa") {
-        if (method === "GET")
+        if (method === "GET") {
+          const query = new URL(req.url ?? "/api/qa", "http://local")
+            .searchParams
+          const view = query.get("report")
+          if (view !== null && view !== "release-readiness")
+            throw new LabError(400, "INVALID_REPORT_VIEW")
+          const workspace = await qaService.workspace(user.id)
           return send(200, {
-            data: await qaService.workspace(user.id),
+            data:
+              view === "release-readiness"
+                ? releaseReadiness(
+                    workspace,
+                    query.get("releaseId"),
+                    query.get("environment"),
+                    query.getAll("requirementId"),
+                  )
+                : workspace,
             meta: { requestId },
           })
+        }
         return send(200, {
           data: await qaService.write(
             user.id,

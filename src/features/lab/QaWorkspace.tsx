@@ -1,3 +1,4 @@
+import { ReleaseReadiness } from "./ReleaseReadiness"
 import { useWorkspaceTarget } from "./useWorkspaceTarget"
 import { TraceLink } from "./TraceLink"
 import { useTranslation } from "../../i18n/Language"
@@ -843,6 +844,10 @@ export function LiveQAWorkspace({ kind }: { kind: Kind }) {
           {kind === "reports" && (
             <>
               {summary}
+              <ReleaseReadiness
+                requirements={data.requirements}
+                releases={data.releases}
+              />
               <Item title={tr("Recorded execution outcomes")}>
                 <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
                   {statuses.map((s) => (
