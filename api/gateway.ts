@@ -28,6 +28,7 @@ const bankRoutes = new Set([
   "events",
   "practice",
   "sql-snapshot",
+  "trace",
   "scenarios",
   "transactions",
   "transfers",

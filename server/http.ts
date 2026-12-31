@@ -14,9 +14,10 @@ import { createTeamMentorService } from "./team-mentor-service.ts"
 import { createBankResetService } from "./bank-reset-service.ts"
 import { createQaService } from "./qa-service.ts"
 import { createPracticeService } from "./practice-service.ts"
+import { readTrace } from "./trace-service.ts"
 import { sqlSnapshot } from "./sql-snapshot-service.ts"
 
-export type Endpoint = "auth" | "accounts" | "transactions" | "transfers" | "logs" | "cards" | "payments" | "exchange" | "scenarios" | "qa" | "reset" | "team" | "mentor" | "events" | "practice" | "sql-snapshot"
+export type Endpoint = "auth" | "accounts" | "transactions" | "transfers" | "logs" | "cards" | "payments" | "exchange" | "scenarios" | "qa" | "reset" | "team" | "mentor" | "events" | "practice" | "sql-snapshot" | "trace"
 type ParsedRequest = IncomingMessage & { body?: unknown }
 const cookieName = "fintest_session"
 function sessionToken(req: IncomingMessage) {
@@ -156,6 +157,16 @@ export function makeHandler(
         })
       }
       const user = await service.session(token)
+      if (endpoint === "trace") {
+        const query = new URL(req.url ?? "/api/trace", "http://local")
+          .searchParams
+        if (query.size !== 1 || !query.has("requestId"))
+          throw new LabError(400, "INVALID_REQUEST_ID")
+        return send(200, {
+          data: await readTrace(db, user.id, query.get("requestId") ?? ""),
+          meta: { requestId },
+        })
+      }
       if (endpoint === "sql-snapshot") {
         if (
           new URL(req.url ?? "/api/sql-snapshot", "http://local").searchParams

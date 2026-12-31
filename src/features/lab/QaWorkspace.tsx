@@ -1,4 +1,5 @@
 import { useWorkspaceTarget } from "./useWorkspaceTarget"
+import { TraceLink } from "./TraceLink"
 import { useTranslation } from "../../i18n/Language"
 import { useState, type FormEvent, type ReactNode } from "react"
 import {
@@ -719,7 +720,14 @@ export function LiveQAWorkspace({ kind }: { kind: Kind }) {
                           value={r.evidence}
                         />
                         {r.request_id && (
-                          <Note name={tr("Request ID")} value={r.request_id} />
+                          <>
+                            {" "}
+                            <Note
+                              name={tr("Request ID")}
+                              value={r.request_id}
+                            />{" "}
+                            <TraceLink requestId={r.request_id} />{" "}
+                          </>
                         )}
                         <Ref id={r.id} />
                       </div>

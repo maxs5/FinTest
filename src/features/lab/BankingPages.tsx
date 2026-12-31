@@ -1,4 +1,5 @@
 import { useWorkspaceTarget } from "./useWorkspaceTarget"
+import { TraceLink } from "./TraceLink"
 import { useTranslation } from "../../i18n/Language"
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react"
 import { BankResetPanel } from "./BankResetPanel"
@@ -414,6 +415,7 @@ export function LiveLogs() {
             {log.action} · {new Date(log.created_at).toLocaleString()}
           </p>
           <p className="text-xs break-all">{log.entity_id}</p>
+          <TraceLink requestId={log.metadata.requestId} />
           <pre className="mt-2 overflow-x-auto text-xs">
             {JSON.stringify(log.metadata, null, 2)}
           </pre>

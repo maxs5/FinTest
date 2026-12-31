@@ -1,3 +1,4 @@
+import { TraceLink } from "./TraceLink"
 import { useTranslation } from "../../i18n/Language"
 import { useEffect, useState } from "react"
 import {
@@ -373,6 +374,7 @@ export function PracticeLab({
                       <p className="mt-2 break-all text-xs">
                         {tr("Request ID:")} <code>{c.request_id}</code>
                       </p>
+                      <TraceLink requestId={c.request_id} />
                       <pre className="mt-2 overflow-x-auto whitespace-pre-wrap break-all text-xs">
                         {JSON.stringify(c.response, null, 2)}
                       </pre>

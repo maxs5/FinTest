@@ -507,3 +507,34 @@ Object.assign(ruUi, {
   "Show password": "Показать пароль",
   "Hide password": "Скрыть пароль",
 })
+
+Object.assign(ruUi, {
+  "Open request trace": "Открыть трассировку запроса",
+  "Request trace": "Трассировка запросов",
+  "Find persisted bank, event, audit, candidate and QA evidence by the same request ID. Consumer requests resolve to their original bank request.":
+    "Найдите сохранённые банковские операции, события, аудит, запросы кандидата и QA-доказательства по одному ID запроса. Запросы обработчика связываются с исходным банковским запросом.",
+  "Download evidence JSON": "Скачать доказательства JSON",
+  "Searching evidence…": "Поиск доказательств…",
+  "Find trace": "Найти трассировку",
+  "Use the X-Request-ID from DevTools, API playground, Audit logs or Async events. No request body, password or token is collected by this tool.":
+    "Используйте X-Request-ID из DevTools, песочницы API, аудита или асинхронных событий. Инструмент не собирает тело запроса, пароль или токен.",
+  "Persisted system evidence found": "Найдены системные доказательства",
+  "Only declared QA evidence": "Только заявленные QA-доказательства",
+  "No owned evidence found": "Доказательства в вашем пространстве не найдены",
+  "Requested ID": "Запрошенный ID",
+  "Source request ID": "ID исходного запроса",
+  "A missing trace is not proof that a request failed. HTTP errors and replays without persisted evidence must be verified in Network. QA records are learner-declared, not automatically verified results.":
+    "Отсутствие трассировки не доказывает ошибку запроса. HTTP-ошибки и повторы без сохранённых доказательств проверяйте в Network. QA-записи заявлены учеником, а не автоматически подтверждены.",
+  "Historical audit refers to an operation that is no longer present, for example after bank reset. No missing ledger is reconstructed.":
+    "Исторический аудит связан с операцией, которой больше нет, например после сброса банка. Удалённые проводки не восстанавливаются из предположений.",
+  "Partial evidence:": "Неполные доказательства:",
+  "Bank operations": "Банковские операции",
+  "Ledger evidence": "Проводки",
+  "Outbox events": "События outbox",
+  "Consumer attempts": "Попытки обработчика",
+  "Notification evidence": "Уведомления",
+  "Audit evidence": "Записи аудита",
+  "Candidate requests": "Запросы релиз-кандидата",
+  "Linked QA records": "Связанные QA-записи",
+  "No matching records.": "Нет соответствующих записей.",
+})

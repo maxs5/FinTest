@@ -12,6 +12,9 @@ test("UI-05: real PostgreSQL snapshot, join, read-only denial and explicit refre
   const a=(await(await page.request.get("/api/accounts")).json()).data
   const transfer=async(amount:string,key:string)=>page.request.post("/api/transfers",{data:{sourceAccountId:a.accounts[0].id,destinationAccountId:a.recipients[0].id,amount,idempotencyKey:key}})
   expect((await transfer("20.00","sql-ui1")).status()).toBe(201)
+  const events=(await(await page.request.get("/api/events")).json()).data.events
+  const event=events.find((e:{event_type:string})=>e.event_type==="TRANSFER_COMPLETED")
+  expect((await page.request.post("/api/events",{data:{eventId:event.id,action:"PROCESS",mode:"SUCCESS",idempotencyKey:"sql-ui-process"}})).status()).toBe(200)
   await page.getByRole("button",{name:"SQL Lab",exact:true}).click()
   await page.getByRole("button",{name:"Load snapshot"}).click()
   await expect(page.getByText("Snapshot ready",{exact:true})).toBeVisible({timeout:30000})
@@ -21,6 +24,10 @@ test("UI-05: real PostgreSQL snapshot, join, read-only denial and explicit refre
   await page.getByRole("button",{name:"Run query"}).click()
   await expect(page.getByRole("table",{name:"SQL result"})).toContainText("credited")
   await expect(page.getByRole("table",{name:"SQL result"})).toContainText("20")
+  await page.getByRole("button",{name:"Event correlation"}).click()
+  await page.getByRole("button",{name:"Run query"}).click()
+  await expect(page.getByRole("table",{name:"SQL result"})).toContainText("EVENT_PROCESSED")
+  await expect(page.getByRole("table",{name:"SQL result"})).toContainText("TRANSFER_COMPLETED")
   await page.getByLabel("SQL query").fill("WITH changed AS (UPDATE accounts SET balance=0 RETURNING balance) SELECT * FROM changed")
   await page.getByRole("button",{name:"Run query"}).click()
   await expect(page.getByRole("alert")).toBeVisible()

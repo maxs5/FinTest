@@ -1,3 +1,4 @@
+import { TraceLink } from "./TraceLink"
 import { useTranslation } from "../../i18n/Language"
 import { useRef, useState } from "react"
 import { Button, Card, PageHeader, Badge } from "../../components/ui"
@@ -176,6 +177,7 @@ export function EventLab() {
             <p className="text-xs text-muted break-all">
               {tr("Correlation / source request ID:")} {e.source_request_id}
             </p>
+            <TraceLink requestId={e.source_request_id} />
             <pre className="text-xs whitespace-pre-wrap break-words">
               {JSON.stringify(e.payload, null, 2)}
             </pre>

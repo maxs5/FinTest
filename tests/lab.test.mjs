@@ -15,7 +15,7 @@ before(async () => {
   await pg.waitReady
   for (const name of migrationNames) await pg.exec(await readFile(new URL("../database/migrations/"+name+".sql", import.meta.url),"utf8"))
   const db = {query:(sql,params)=>pg.query(sql,params),transaction:(fn)=>pg.transaction(tx=>fn(tx))}
-  for (const name of ["auth","accounts","transactions","transfers","logs","cards","payments","exchange","scenarios","qa","reset","team","mentor","events","practice","sql-snapshot"]) endpoints.set("/api/"+name,makeHandler(name,db,false,true))
+  for (const name of ["auth","accounts","transactions","transfers","logs","cards","payments","exchange","scenarios","qa","reset","team","mentor","events","practice","sql-snapshot","trace"]) endpoints.set("/api/"+name,makeHandler(name,db,false,true))
   server = createServer((req,res)=>{
     const handler=endpoints.get(new URL(req.url,"http://localhost").pathname)
     if(!handler){res.statusCode=404;return res.end()}
@@ -616,4 +616,56 @@ test("SQL-02: per-table snapshot cap is disclosed rather than silently truncatin
   await pg.query("INSERT INTO audit_log(user_id,action,entity_type,metadata) SELECT $1,'EVENT_RETRY','event','{}'::jsonb FROM generate_series(1,101)",[id])
   const r=await request("/api/sql-snapshot",{cookie:owner.cookie});assert.equal(r.status,200)
   assert.equal(r.body.data.tables.audit_logs.length,100);assert.deepEqual(r.body.data.truncated,["audit_logs"])
+})
+
+let traceUser,traceOther,traceSource,traceConsumer,traceOperation
+const trace=async(cookie,requestId)=>(await request("/api/trace?requestId="+requestId,{cookie})).body.data
+test("TRACE-01: source and worker correlation, real ledger, notification and user-declared QA evidence",async()=>{
+ traceUser=await signup("trace-owner");traceOther=await signup("trace-other")
+ const p=traceUser.cookie,o=traceOther.cookie
+ const a=(await request("/api/accounts",{cookie:p})).body.data
+ const moved=await post("/api/transfers",p,{sourceAccountId:a.accounts[0].id,destinationAccountId:a.recipients[0].id,amount:"25.00",idempotencyKey:"trace-transfer"})
+ assert.equal(moved.status,201);traceSource=moved.headers.get("x-request-id");traceOperation=moved.body.data.id
+ const event=(await events(p)).events[0]
+ const failure=await eventAction(p,event.id,"PROCESS","SIMULATE_FAILURE","trace-fail");assert.equal(failure.status,200)
+ const success=await eventAction(p,event.id,"PROCESS","SUCCESS","trace-ok");traceConsumer=success.headers.get("x-request-id")
+ const req=(await qa("requirement.create",{title:"Trace requirement",specification:"Correlate transfer"},p)).body.data
+ const tc=(await qa("case.create",{requirementId:req.id,title:"Trace test",steps:"Check worker",expected:"Matching transfer",priority:"HIGH"},p)).body.data
+ const run=(await qa("run.create",{title:"Trace run",environment:"LOCAL"},p)).body.data
+ const res=(await qa("result.record",{runId:run.id,caseId:tc.id,status:"PASSED",evidence:"Observed transfer and notification",requestId:traceConsumer},p)).body.data
+ const bySource=await trace(p,traceSource),byConsumer=await trace(p,traceConsumer)
+ assert.equal(bySource.evidenceStatus,"FOUND");assert.equal(byConsumer.evidenceStatus,"FOUND")
+ assert.equal(byConsumer.sourceRequestId,traceSource);assert.equal(bySource.operations[0].id,traceOperation)
+ assert.deepEqual(byConsumer.ledger.map(x=>x.direction).sort(),["CREDIT","DEBIT"])
+ assert.equal(bySource.attempts.length,2);assert.equal(bySource.notifications.length,1);assert.equal(bySource.events.length,1)
+ assert.ok(bySource.audits.some(x=>x.action==="TRANSFER_COMPLETED"))
+ assert.ok(bySource.audits.some(x=>x.action==="EVENT_PROCESSED"))
+ assert.equal(bySource.qa[0].result_id,res.id);assert.equal(bySource.qa[0].case_title,"Trace test");assert.equal(byConsumer.qa[0].requirement_title,"Trace requirement")
+ assert.deepEqual(bySource.operations,byConsumer.operations)
+ const foreign=await trace(o,traceSource)
+ assert.equal(foreign.evidenceStatus,"NOT_FOUND");assert.equal(foreign.ledger.length,0);assert.equal(foreign.qa.length,0)
+ assert.equal((await request("/api/trace?requestId="+traceSource)).status,401)
+ assert.equal((await request("/api/trace?requestId=invalid",{cookie:p})).status,400)
+ assert.equal((await request("/api/trace?requestId="+traceSource+"&user=wrong",{cookie:p})).status,400)
+})
+test("TRACE-02: bank reset preserves historical audit and QA without reconstructing deleted operation rows",async()=>{
+ const p=traceUser.cookie
+ assert.equal((await post("/api/reset",p,{confirmation:"RESET_BANK",idempotencyKey:"trace-reset"})).status,200)
+ const historical=await trace(p,traceConsumer)
+ assert.equal(historical.sourceRequestId,traceSource);assert.equal(historical.evidenceStatus,"FOUND");assert.equal(historical.operationReferenceCount,1)
+ assert.equal(historical.operations.length,0);assert.equal(historical.ledger.length,0);assert.equal(historical.events.length,0);assert.equal(historical.notifications.length,0)
+ assert.ok(historical.audits.some(x=>x.action==="TRANSFER_COMPLETED"));assert.ok(historical.audits.some(x=>x.action==="EVENT_PROCESSED"));assert.equal(historical.qa.length,1)
+})
+test("TRACE-03: isolated candidate group and linked failed result distinguish real HTTP status from declared QA",async()=>{
+ const p=practiceUser.cookie
+ const t=await trace(p,practiceRequest);assert.equal(t.evidenceStatus,"FOUND");assert.equal(t.operations.length,0)
+ assert.equal(t.practice.length,3);assert.ok(t.practice.every(x=>x.generation===1&&x.idempotency_key==="p1"))
+ assert.ok(t.practice.some(x=>x.http_status===409));assert.equal(t.qa[0].bug_id,practiceBug.id)
+ const o=traceOther.cookie
+ const req=(await qa("requirement.create",{title:"Declared ID",specification:"Own user-entered result"},o)).body.data
+ const tc=(await qa("case.create",{requirementId:req.id,title:"Unverified",steps:"Enter reference",expected:"No foreign data",priority:"LOW"},o)).body.data
+ const run=(await qa("run.create",{title:"Declaration",environment:"LOCAL"},o)).body.data
+ await qa("result.record",{runId:run.id,caseId:tc.id,status:"FAILED",evidence:"Declared only",requestId:traceSource},o)
+ const declared=await trace(o,traceSource)
+ assert.equal(declared.evidenceStatus,"DECLARED_ONLY");assert.equal(declared.qa.length,1);assert.equal(declared.audits.length,0);assert.equal(declared.ledger.length,0);assert.equal(declared.events.length,0)
 })

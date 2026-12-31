@@ -28,6 +28,7 @@ import {
 } from "./features/lab/PaymentPages"
 
 import { WorkspaceSettings } from "./features/lab/WorkspaceSettings"
+import { TraceExplorer } from "./features/lab/TraceExplorer"
 import { SqlLab } from "./features/lab/SqlLab"
 import { PracticeLab } from "./features/lab/PracticeLab"
 import { EventLab } from "./features/lab/EventLab"
@@ -61,6 +62,7 @@ const pageIds: PageId[] = [
   "practice",
   "sql-lab",
   "settings",
+  "trace",
 ]
 
 function isPageId(value: string): value is PageId {
@@ -222,6 +224,7 @@ export default function App() {
     settings: (
       <WorkspaceSettings user={user} onSignOut={() => void signOut()} />
     ),
+    trace: <TraceExplorer />,
     "team-admin":
       user.role === "ADMIN" ? (
         <TeamAdminPanel />

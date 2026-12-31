@@ -31,7 +31,7 @@ export const sqlExamples = [
   },
   {
     title: "Event correlation",
-    sql: "SELECT e.event_type, e.status, a.action, a.request_id\nFROM events e LEFT JOIN audit_logs a ON a.request_id = e.source_request_id OR a.source_request_id = e.source_request_id\nORDER BY e.created_at DESC;",
+    sql: "SELECT e.event_type, e.status, a.action, a.request_id\nFROM events e LEFT JOIN audit_logs a ON a.request_id = e.source_request_id::text OR a.source_request_id = e.source_request_id::text\nORDER BY e.created_at DESC;",
   },
   {
     title: "Candidate HTTP evidence",

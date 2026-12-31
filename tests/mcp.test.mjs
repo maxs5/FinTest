@@ -63,3 +63,16 @@ test("MCP-02: execute actual regression and persist imported evidence linked to 
   await call("qa_sign_in",{action:"register",email:"mcp-other@example.test",password,name:"Other"})
   assert.equal((await call("qa_workspace")).data.runs.length,0)
 })
+test("MCP-03: agent reads actual scoped trace and cannot read another learner's operation",async()=>{
+ await call("qa_sign_in",{action:"login",email,password})
+ const login=await fetch(base+"/api/auth",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"login",email,password})})
+ const session=login.headers.get("set-cookie").split(";")[0]
+ const a=(await (await fetch(base+"/api/accounts",{headers:{Cookie:session}})).json()).data
+ const moved=await fetch(base+"/api/transfers",{method:"POST",headers:{Cookie:session,"Content-Type":"application/json"},body:JSON.stringify({sourceAccountId:a.accounts[0].id,destinationAccountId:a.recipients[0].id,amount:"10.00",idempotencyKey:"mcp-trace"})})
+ assert.equal(moved.status,201)
+ const id=moved.headers.get("x-request-id"),result=(await call("qa_read_trace",{requestId:id})).data
+ assert.equal(result.evidenceStatus,"FOUND");assert.equal(result.ledger.length,2)
+ await call("qa_sign_in",{action:"login",email:"mcp-other@example.test",password})
+ const foreign=(await call("qa_read_trace",{requestId:id})).data
+ assert.equal(foreign.evidenceStatus,"NOT_FOUND");assert.equal(foreign.ledger.length,0)
+})

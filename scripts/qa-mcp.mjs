@@ -49,6 +49,7 @@ tool("qa_sign_in","Register or log into an existing synthetic learner workspace.
   return {user:r.payload.data,requestId:r.payload.meta.requestId}
   }finally{authenticating=false}
 })
+tool("qa_read_trace","Read real scoped request evidence by request ID, resolving worker to source. No inferred statuses.",{requestId:id},async a=>(await call("/api/trace?requestId="+encodeURIComponent(a.requestId))).payload,true)
 tool("qa_workspace","Read requirements, cases, runs, results, bugs and releases for the signed-in learner",{},async()=>(await call("/api/qa")).payload,true)
 tool("qa_create_requirement","Create a draft requirement",{title:short,specification:long},a=>write("requirement.create",a))
 tool("qa_set_requirement_status","Set requirement status",{id,status:z.enum(["DRAFT","READY"])},a=>write("requirement.status",a))

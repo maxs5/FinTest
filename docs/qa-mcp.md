@@ -66,3 +66,5 @@ pnpm test:persistence
 pnpm exec playwright install chromium
 pnpm --silent qa:agent run browser
 ```
+
+Локальный инструмент qa_read_trace(requestId) — read-only scoped evidence, тот же backend, что и Request trace. Клиент не получает чужие записи и не выдаёт заявленный QA результат за независимую проверку. Remote MCP остаётся выключенным, пока не подтверждена конфигурация клиента.

@@ -1,3 +1,4 @@
+import { TraceLink } from "./TraceLink"
 import { useTranslation } from "../../i18n/Language"
 import { useState } from "react"
 import { Button, Card, inputClass, PageHeader } from "../../components/ui"
@@ -9,11 +10,13 @@ export function LiveApiPlayground() {
   const [body, setBody] = useState("{}")
   const [result, setResult] = useState("")
   const [status, setStatus] = useState("")
+  const [requestId, setRequestId] = useState<string | null>(null)
   const [pending, setPending] = useState(false)
   async function send() {
     setPending(true)
     setResult("")
     setStatus("")
+    setRequestId(null)
     try {
       const url = new URL(path, window.location.origin)
       // The lab is a real HTTP client, but never an arbitrary cross-site proxy.
@@ -33,6 +36,7 @@ export function LiveApiPlayground() {
           "/api/events",
           "/api/practice",
           "/api/sql-snapshot",
+          "/api/trace",
           "/api/logs",
           "/api/health",
           "/api/db-health",
@@ -49,6 +53,7 @@ export function LiveApiPlayground() {
           : {}),
       })
       const content = await response.text()
+      setRequestId(response.headers.get("X-Request-ID"))
       const elapsed = Math.round(performance.now() - started)
       setStatus(
         `${response.status} ${response.statusText} · ${elapsed} ms · request ID: ${response.headers.get("X-Request-ID") ?? "not supplied"}`,
@@ -118,6 +123,7 @@ export function LiveApiPlayground() {
         <p role="status" className="font-semibold">
           {tr(status || "Ready")}
         </p>
+        <TraceLink requestId={requestId} />
         <pre className="mt-4 overflow-x-auto whitespace-pre-wrap break-words text-xs">
           {result || tr("Response will appear here.")}
         </pre>
