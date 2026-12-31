@@ -14,12 +14,13 @@ import { createTeamMentorService } from "./team-mentor-service.ts"
 import { createBankResetService } from "./bank-reset-service.ts"
 import { createQaService } from "./qa-service.ts"
 import { releaseReadiness } from "./release-readiness.ts"
+import { createBlindCandidateService } from "./blind-candidate-service.ts"
 import { createPracticeService } from "./practice-service.ts"
 import { runConsistencyChecks } from "./consistency-service.ts"
 import { readTrace } from "./trace-service.ts"
 import { sqlSnapshot } from "./sql-snapshot-service.ts"
 
-export type Endpoint = "auth" | "accounts" | "transactions" | "transfers" | "logs" | "cards" | "payments" | "exchange" | "scenarios" | "qa" | "reset" | "team" | "mentor" | "events" | "practice" | "sql-snapshot" | "trace" | "qa-checks"
+export type Endpoint = "auth" | "accounts" | "transactions" | "transfers" | "logs" | "cards" | "payments" | "exchange" | "scenarios" | "qa" | "reset" | "team" | "mentor" | "events" | "practice" | "sql-snapshot" | "trace" | "qa-checks" | "candidate"
 type ParsedRequest = IncomingMessage & { body?: unknown }
 const cookieName = "fintest_session"
 function sessionToken(req: IncomingMessage) {
@@ -83,6 +84,7 @@ export function makeHandler(
   const mentor = createTeamMentorService(db)
   const events = createEventService(db)
   const practice = createPracticeService(db)
+  const candidate = createBlindCandidateService(db)
   const faults =
     allowFaults &&
     process.env.VERCEL !== "1" &&
@@ -113,6 +115,7 @@ export function makeHandler(
                   "mentor",
                   "events",
                   "practice",
+                  "candidate",
                 ].includes(endpoint)
               ? ["GET", "POST"]
               : ["GET"]
@@ -187,6 +190,31 @@ export function makeHandler(
           throw new LabError(400, "SNAPSHOT_PARAMETERS_NOT_ALLOWED")
         return send(200, {
           data: await sqlSnapshot(db, user.id),
+          meta: { requestId },
+        })
+      }
+      if (endpoint === "candidate") {
+        const query = new URL(req.url ?? "/api/candidate", "http://local")
+          .searchParams
+        if (method === "GET") {
+          if (
+            query.size &&
+            (query.size !== 1 || query.get("view") !== "catalog")
+          )
+            throw new LabError(400, "INVALID_CANDIDATE_VIEW")
+          return send(200, {
+            data:
+              query.get("view") === "catalog"
+                ? await candidate.catalog(user.id, user.role)
+                : await candidate.overview(user.id),
+            meta: { requestId },
+          })
+        }
+        if (query.size) throw new LabError(400, "INVALID_CANDIDATE_VIEW")
+        const result = await candidate.run(user.id, await body(req), requestId)
+        return send(result.status, {
+          data: result.data,
+          ...(result.status >= 400 ? { error: result.data.error } : {}),
           meta: { requestId },
         })
       }

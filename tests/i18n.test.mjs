@@ -6,6 +6,7 @@ import {join} from "node:path"
 import {ruUi} from "../src/i18n/ru-ui.ts"
 import {ruPractice} from "../src/i18n/ru-practice.ts"
 import {practiceTasks} from "../server/practice-catalog.ts"
+import {candidateOperations,candidateRequirements} from "../shared/blind-candidate-contract.ts"
 import {sqlExamples} from "../shared/sql-lab-schema.ts"
 const ru={...ruUi,...ruPractice}
 const check=(key)=>assert.ok(typeof ru[key.trim()]==="string"&&ru[key.trim()].length>0,"Missing RU translation: "+key)
@@ -26,6 +27,8 @@ test("I18N-01: every literal translation call and every exercise title/contract 
   await walk("src")
   for(const task of practiceTasks)for(const key of [task.title,task.area,task.level,task.objective,...task.contract,task.deliverable])check(key)
   for(const example of sqlExamples)check(example.title)
+  for(const op of candidateOperations)check(op.label)
+  for(const req of candidateRequirements){check(req.title);check(req.rules)}
 })
 
 test("UI-CONTROLS-01: active pages have no button without an action and no dummy links",async()=>{

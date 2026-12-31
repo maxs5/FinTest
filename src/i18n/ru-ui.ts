@@ -1,5 +1,62 @@
 // Presentation strings only; API values and user content remain unchanged.
 export const ruUi: Record<string, string> = {
+  "Candidate bank summary": "Сводка учебного банка",
+  "EUR balance": "Баланс EUR",
+  "USD balance": "Баланс USD",
+  "Recipient balance": "Баланс получателя",
+  "Card status": "Статус карты",
+  "Daily spending": "Расход за день",
+  Active: "Активна",
+
+  "Release candidate lab": "Тестирование релиз-кандидата",
+  "Explore a separate fictional bank release. Compare actual behavior with the requirements, collect evidence and report defects in QA Workspace. No solutions are provided in the learner view.":
+    "Исследуйте отдельную учебную версию банка. Сравнивайте фактическое поведение с требованиями, собирайте доказательства и оформляйте дефекты в QA Workspace. Ответы ученику не показываются.",
+  "Requests remaining:": "Осталось запросов:",
+  "Reset candidate": "Сбросить релиз-кандидат",
+  "Reset only the fictional candidate state? Historical evidence and your banking and QA records remain.":
+    "Сбросить только состояние учебного релиз-кандидата? История запросов, банк и QA-документация сохранятся.",
+  "Confirm candidate reset": "Подтвердить сброс",
+  "Candidate request": "Запрос к релиз-кандидату",
+  "Edit the JSON payload and send a real HTTP request.":
+    "Измените JSON и отправьте настоящий HTTP-запрос.",
+  Operation: "Операция",
+  "Request JSON": "JSON запроса",
+  "Current candidate state": "Текущее состояние релиз-кандидата",
+  "Last 40 requests are shown here; use the request ID in QA results and audit trace.":
+    "Здесь последние 40 запросов. Используйте Request ID в результатах тестирования и трассировке.",
+  "Mentor answer key": "Закрытый каталог наставника",
+  "Spoiler warning: this restricted catalog contains the exact known defects and reproduction steps.":
+    "Внимание: в закрытом каталоге указаны известные дефекты и точные шаги воспроизведения.",
+  "Hide answer key": "Скрыть ответы",
+  "Reveal answer key": "Показать ответы",
+  "known defects": "известных дефектов",
+  "Start from a reset candidate. Execute each request in order.":
+    "Начните со сброшенного релиз-кандидата. Выполните запросы последовательно.",
+  "Invalid JSON": "Некорректный JSON",
+  Transfer: "Перевод",
+  "Card state": "Состояние карты",
+  Payment: "Платёж",
+  History: "История",
+  "Consume event": "Обработать событие",
+  "Redrive event": "Перезапустить событие",
+  "Read demo record": "Прочитать учебную запись",
+  "Update demo record": "Изменить учебную запись",
+  Transfers: "Переводы",
+  "Cards and payments": "Карты и платежи",
+  "Demo permissions": "Права учебных ролей",
+  "EUR amount > 0, at most 500.00, two decimal places. New valid request: 201; identical key and amount: 200 without another movement; changed amount with same key: 409. Accepted transfers debit and credit the same amount and create two ledger entries. Insufficient funds: 409.":
+    "Сумма EUR больше нуля, не более 500,00, до двух знаков после запятой. Новый корректный запрос: 201; повтор ключа и суммы: 200 без повторного движения денег; изменение суммы с тем же ключом: 409. Перевод списывает и зачисляет одинаковую сумму, создаёт две проводки. Недостаток средств: 409.",
+  "Frozen cards reject all payments. Daily limit is 100.00 EUR inclusive, accumulated across all payments; rejected requests must not change state. New accepted payment: 201, one debit and ledger entry; same key and amount: 200 without another debit. Invalid amount: 400; eligibility failures: 409.":
+    "Замороженная карта отклоняет все платежи. Дневной лимит 100,00 EUR включительно, учитывается сумма всех платежей; отклонение не меняет состояние. Новый платёж: 201, одно списание и проводка; повтор ключа и суммы: 200 без списания. Некорректная сумма: 400; нарушение условий: 409.",
+  "Rate EUR→USD 1.10, fee 1% rounded half up to cents. Received amount = (amount − rounded fee) × rate, rounded half up to cents. Valid positive amount debits precisely; 201 on creation, identical replay 200 without new movements. Insufficient funds: 409.":
+    "Курс EUR→USD 1,10; комиссия 1% с округлением до центов (половина вверх). Зачисление = (сумма − округлённая комиссия) × курс, округление по тому же правилу. Корректная сумма списывается точно; создание: 201; повтор: 200 без движений. Недостаток средств: 409.",
+  "History returns ledger entries in chronological order ASC (oldest first) or DESC (newest first), filtered by currency ALL/EUR/USD. Pages start at 1, size 1–20, no duplicates between pages. Total is the count after filtering, before pagination.":
+    "История возвращает проводки в порядке ASC (от старых к новым) или DESC (от новых к старым), с фильтром ALL/EUR/USD. Страницы с 1, размер 1–20, без повторов между страницами. Total — число записей после фильтрации до пагинации.",
+  "The fixture starts WAITING. Failed attempts enter RETRY until the third failure (DEAD). Success enters PROCESSED and creates exactly one notification. Repeated success is idempotent. Redrive from DEAD restores WAITING and resets attempts to zero.":
+    "Начальное состояние WAITING. Ошибочные попытки переводят в RETRY до третьей ошибки (DEAD). Успех переводит в PROCESSED и создаёт одно уведомление. Повторная успешная обработка идемпотентна. Redrive из DEAD возвращает WAITING и сбрасывает попытки до нуля.",
+  "The fixed fictional editor can read/update its own demo record. The fictional viewer may read but never update (403). The other fixture record is inaccessible (404). These identities are not actual users; actual platform authorization always remains enforced.":
+    "Учебный editor может читать и изменять свою запись. Учебный viewer может читать, но не изменять (403). Чужая учебная запись недоступна (404). Это вымышленные роли, не реальные пользователи; настоящие права доступа всегда соблюдаются.",
+
   "Loading page": "Загрузка страницы",
   "Loading workspace…": "Загрузка рабочего пространства…",
   "Something went wrong": "Что-то пошло не так",

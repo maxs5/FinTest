@@ -1,5 +1,6 @@
 {
   "rewrites": [
+    {"source":"/api/candidate","destination":"/api/gateway?_qa_route=/api/candidate"},
     {"source":"/api/qa-checks","destination":"/api/gateway?_qa_route=/api/qa-checks"},
     {"source":"/api/trace","destination":"/api/gateway?_qa_route=/api/trace"},
     {"source":"/api/sql-snapshot","destination":"/api/gateway?_qa_route=/api/sql-snapshot"},

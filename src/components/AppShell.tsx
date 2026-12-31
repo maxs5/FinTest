@@ -30,7 +30,7 @@ import { useState, type ReactNode } from "react"
 import { IconButton } from "./ui"
 import { WorkspaceSearch, WorkspaceNotifications } from "./WorkspaceToolbar"
 
-export type PageId = "overview" | "accounts" | "activity" | "transfer" | "cards" | "payments" | "exchange" | "qa-dashboard" | "requirements" | "test-cases" | "test-runs" | "bugs" | "releases" | "api" | "environments" | "reports" | "logs" | "agent-qa" | "team-admin" | "mentor" | "mentor-feedback" | "events" | "practice" | "sql-lab" | "settings" | "trace"
+export type PageId = "overview" | "accounts" | "activity" | "transfer" | "cards" | "payments" | "exchange" | "qa-dashboard" | "requirements" | "test-cases" | "test-runs" | "bugs" | "releases" | "api" | "environments" | "reports" | "logs" | "agent-qa" | "team-admin" | "mentor" | "mentor-feedback" | "events" | "practice" | "sql-lab" | "settings" | "trace" | "candidate"
 
 type NavItem = {
   id: PageId
@@ -50,6 +50,7 @@ const bankNav: NavItem[] = [
 
 const qaNav: NavItem[] = [
   { id: "practice", label: "Practice backlog", icon: BookOpenCheck },
+  { id: "candidate", label: "Release candidate lab", icon: FlaskConical },
   { id: "qa-dashboard", label: "QA overview", icon: FlaskConical },
   { id: "requirements", label: "Requirements", icon: BookOpenCheck },
   { id: "test-cases", label: "Test cases", icon: FileCheck2 },

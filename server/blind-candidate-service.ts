@@ -1,0 +1,92 @@
+import {
+  LabError,
+  type Database,
+  type Queryable,
+  type Row,
+} from "./lab-service.ts"
+import { requireTeamRole } from "./team-access.ts"
+import {
+  executeBlindCandidate,
+  initialCandidate,
+  publicCandidate,
+} from "./blind-candidate-engine.ts"
+import { blindDefects } from "./blind-candidate-catalog.ts"
+
+const entity = "blind_candidate_v1"
+const limit = 300
+type Call = {
+  requestId: string
+  input: Row
+  status: number
+  data: Row
+  sequence: number
+}
+async function history(tx: Queryable, userId: string): Promise<Call[]> {
+  const { rows } = await tx.query<{ metadata: Call }>(
+    "SELECT metadata FROM audit_log WHERE user_id=$1 AND entity_type=$2 ORDER BY (metadata->>'sequence')::int LIMIT 301",
+    [userId, entity],
+  )
+  return rows.map((r) => r.metadata)
+}
+function replay(calls: Call[]) {
+  const state = initialCandidate()
+  let lastReset = -1
+  for (const [index, call] of calls.entries())
+    if (call.input.operation === "reset") lastReset = index
+  for (const call of calls.slice(lastReset + 1))
+    executeBlindCandidate(state, call.input, call.requestId)
+  return state
+}
+export function createBlindCandidateService(db: Database) {
+  async function overview(userId: string) {
+    const calls = await history(db, userId)
+    return {
+      revision: "candidate-v1",
+      state: publicCandidate(replay(calls)),
+      calls: calls.slice(-40).reverse(),
+      remaining: Math.max(0, limit - calls.length),
+    }
+  }
+  async function catalog(userId: string, role: string) {
+    if (role !== "ADMIN" && role !== "MENTOR")
+      throw new LabError(403, "TEAM_ACCESS_DENIED")
+    return db.transaction(async (tx) => {
+      await requireTeamRole(tx, userId, role)
+      return { revision: "candidate-v1", defects: blindDefects }
+    })
+  }
+  async function run(userId: string, input: Row, requestId: string): Promise<{
+    status: number
+    data: Row
+  }> {
+    return db.transaction(async (tx) => {
+      const active = await tx.query(
+        "SELECT id FROM users WHERE id=$1 AND status='ACTIVE' FOR UPDATE",
+        [userId],
+      )
+      if (!active.rows.length) throw new LabError(401, "UNAUTHENTICATED")
+      const calls = await history(tx, userId)
+      if (calls.length >= limit) throw new LabError(409, "CANDIDATE_CALL_LIMIT")
+      const state = replay(calls)
+      const answer = executeBlindCandidate(state, input, requestId)
+      const record: Call = {
+        requestId,
+        input,
+        status: answer.status,
+        data: answer.data,
+        sequence: calls.length + 1,
+      }
+      // The candidate is an independent, bounded event stream. Audit stores actual inputs/results;
+      // synthetic state is replayed deterministically, never written to banking tables.
+      await tx.query(
+        "INSERT INTO audit_log(user_id,action,entity_type,entity_id,metadata) VALUES($1,'CANDIDATE_REQUEST',$2,$3,$4::jsonb)",
+        [userId, entity, requestId, JSON.stringify(record)],
+      )
+      return {
+        status: answer.status,
+        data: { ...answer.data, state: publicCandidate(state) },
+      }
+    })
+  }
+  return { overview, catalog, run }
+}

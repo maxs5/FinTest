@@ -30,6 +30,7 @@ import {
 import { WorkspaceSettings } from "./features/lab/WorkspaceSettings"
 import { TraceExplorer } from "./features/lab/TraceExplorer"
 import { SqlLab } from "./features/lab/SqlLab"
+import { BlindCandidateLab } from "./features/lab/BlindCandidateLab"
 import { PracticeLab } from "./features/lab/PracticeLab"
 import { EventLab } from "./features/lab/EventLab"
 import { TeamAdminPanel } from "./features/lab/TeamAdminPanel"
@@ -60,6 +61,7 @@ const pageIds: PageId[] = [
   "mentor-feedback",
   "events",
   "practice",
+  "candidate",
   "sql-lab",
   "settings",
   "trace",
@@ -220,6 +222,7 @@ export default function App() {
     "agent-qa": <AgentQA />,
     events: <EventLab />,
     practice: <PracticeLab onNavigate={setPage} />,
+    candidate: <BlindCandidateLab role={user.role} />,
     "sql-lab": <SqlLab />,
     settings: (
       <WorkspaceSettings user={user} onSignOut={() => void signOut()} />
