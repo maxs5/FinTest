@@ -451,6 +451,7 @@ export function AgentQA() {
 
   const scenario = useRead<Scenario>("/api/scenarios")
   const [remoteUrl, setRemoteUrl] = useState("")
+  const [remoteChecking, setRemoteChecking] = useState(true)
   const [accessNotice, setAccessNotice] = useState("")
   useEffect(() => {
     let active = true
@@ -461,6 +462,9 @@ export function AgentQA() {
           setRemoteUrl(meta.resource)
       })
       .catch(() => {})
+      .finally(() => {
+        if (active) setRemoteChecking(false)
+      })
     return () => {
       active = false
     }
@@ -468,7 +472,7 @@ export function AgentQA() {
   async function revokeAgents() {
     if (
       !window.confirm(
-        "Revoke all remote agent access tokens for your own workspace?",
+        tr("Revoke all remote agent access tokens for your own workspace?"),
       )
     )
       return
@@ -570,19 +574,41 @@ export function AgentQA() {
       </Card>
       <Card className="p-5">
         <h2 className="font-semibold">{tr("Connect an AI agent (MCP)")}</h2>
-        {remoteUrl ? (
+        {remoteChecking ? (
+          <p role="status" className="mt-3 text-sm text-muted">
+            {tr("Checking availability…")}
+          </p>
+        ) : remoteUrl ? (
           <div className="mt-3 space-y-2">
             <p className="text-sm">
               {tr("Verified remote resource metadata:")}
             </p>
             <code className="block break-all text-xs">{remoteUrl}</code>
+            <p className="text-sm">
+              {tr(
+                "This endpoint is available for connection, not yet connected to your AI client. Use OAuth, log in with your practice account and approve only the scopes you need.",
+              )}
+            </p>
+            <p className="text-sm">
+              {tr(
+                "For ChatGPT, add a custom MCP server in Plugins if your account supports it. Confirm the exact callback with the administrator.",
+              )}
+            </p>
+            <a
+              className="block text-sm underline"
+              href="https://help.openai.com/en/articles/12584461-connecting-custom-mcp-servers-in-chatgpt"
+              target="_blank"
+              rel="noreferrer"
+            >
+              {tr("Official ChatGPT connection guide")}
+            </a>
             <Button
               variant="secondary"
               onClick={() =>
                 void navigator.clipboard
                   .writeText(remoteUrl)
-                  .then(() => setAccessNotice("MCP URL copied"))
-                  .catch(() => setAccessNotice("Copy the URL manually"))
+                  .then(() => setAccessNotice(tr("MCP URL copied")))
+                  .catch(() => setAccessNotice(tr("Copy the URL manually")))
               }
             >
               {tr("Copy MCP URL")}
@@ -613,7 +639,7 @@ export function AgentQA() {
         <code className="mt-3 block text-sm">pnpm qa:mcp</code>
         <p className="mt-2 text-sm text-muted">
           {tr(
-            "Tools read the OpenAPI contract, create requirements and cases, run real tests, import the results and register defects. Remote MCP and autonomous model orchestration are not deployed yet.",
+            "Local MCP runs disposable automated suites. Remote MCP supports scoped consistency checks, trace evidence and isolated practice tasks; full regression runs locally or in CI. No model API is called by FinTest.",
           )}
         </p>
       </Card>

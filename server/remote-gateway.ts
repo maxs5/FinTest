@@ -12,12 +12,16 @@ import { requireBearerAuth } from "@modelcontextprotocol/sdk/server/auth/middlew
 import { z } from "zod"
 import { createOAuthProvider } from "./oauth-provider.ts"
 import { createQaService } from "./qa-service.ts"
+import { createPracticeService } from "./practice-service.ts"
+import { readTrace } from "./trace-service.ts"
+import { runConsistencyChecks } from "./consistency-service.ts"
 import { LabError, type Database, type Row } from "./lab-service.ts"
 
 const id = z.string().uuid(),
   short = z.string().trim().min(1).max(160),
   long = z.string().trim().min(1).max(4000),
   optional = z.string().max(4000).optional()
+const taskKey = z.string().regex(/^[A-Z]+-[0-9]{3}$/)
 const severity = z.enum(["LOW", "MEDIUM", "HIGH", "CRITICAL"])
 const reportSchema = z.object({
   runId: id,
@@ -37,6 +41,7 @@ const reportSchema = z.object({
 })
 function makeRemoteServer(db: Database, user: string, scopes: string[]) {
   const service = createQaService(db),
+    practice = createPracticeService(db),
     server = new McpServer({ name: "fintest-qa-remote", version: "0.4.0" })
   const result = (data: Record<string, unknown>) => ({
     content: [{ type: "text" as const, text: JSON.stringify(data, null, 2) }],
@@ -94,6 +99,11 @@ function makeRemoteServer(db: Database, user: string, scopes: string[]) {
       requestId,
     }
   }
+  const practiceAction = async (action: string, args: Row) => {
+    const requestId = randomUUID()
+    const response = await practice.write(user, { action, ...args }, requestId)
+    return { httpStatus: response.status, data: response.data, requestId }
+  }
   tool(
     "qa_capabilities",
     "Remote QA tools. No arbitrary shell, SQL or test execution against hosted data.",
@@ -102,7 +112,7 @@ function makeRemoteServer(db: Database, user: string, scopes: string[]) {
       environment: "qa",
       scopes,
       automation:
-        "Execute disposable suites locally/CI and import the actual report. No hosted regression runner yet.",
+        "Run scoped consistency checks and isolated candidate requests. Execute disposable full suites locally/CI and import actual report; no hosted regression runner.",
     }),
   )
   tool("qa_read_contract", "Read the OpenAPI contract", {}, async () => ({
@@ -118,6 +128,51 @@ function makeRemoteServer(db: Database, user: string, scopes: string[]) {
     "Read only the authenticated learner's QA workspace",
     {},
     async () => ({ data: await service.workspace(user) }),
+  )
+  tool(
+    "qa_read_trace",
+    "Read scoped request and ledger evidence; no inferred statuses",
+    { requestId: id },
+    async (args) => ({
+      data: await readTrace(db, user, String(args.requestId)),
+    }),
+  )
+  tool(
+    "qa_run_consistency",
+    "Read-only SQL checks of your own current bank",
+    {},
+    async () => ({ data: await runConsistencyChecks(db, user) }),
+  )
+  tool(
+    "qa_list_practice",
+    "Read owned practice tasks, progress and evidence",
+    {},
+    async () => ({ data: await practice.overview(user) }),
+  )
+  tool(
+    "qa_start_ticket",
+    "Start an isolated practice task",
+    { taskKey },
+    (args) => practiceAction("start", args),
+    true,
+  )
+  tool(
+    "qa_candidate_request",
+    "Execute one isolated candidate request; returns observed HTTP-equivalent status and actual stored evidence, never touches bank balances",
+    {
+      taskKey,
+      amount: z.string().min(1).max(32),
+      idempotencyKey: z.string().regex(/^[A-Za-z0-9_-]{1,100}$/),
+    },
+    (args) => practiceAction("sandbox.run", args),
+    true,
+  )
+  tool(
+    "qa_submit_ticket",
+    "Submit a linked manual result and optional bug; not an automatic pass",
+    { taskKey, resultId: id, bugId: id.optional() },
+    (args) => practiceAction("submit", args),
+    true,
   )
   tool(
     "qa_create_requirement",
@@ -251,6 +306,7 @@ export function createRemoteGateway(
   app.get("/.well-known/oauth-authorization-server", (_req, res) =>
     res.json({
       ...createOAuthMetadata(options),
+      authorization_response_iss_parameter_supported: true,
       token_endpoint_auth_methods_supported: ["none"],
       revocation_endpoint_auth_methods_supported: ["none"],
     }),

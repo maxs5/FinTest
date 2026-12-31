@@ -236,8 +236,18 @@ export const ruUi: Record<string, string> = {
     "Отозвать доступ всех моих удалённых агентов",
   "Start pnpm lab:workspace to retain your synthetic data. Add the stdio MCP server to a compatible AI client using node and the absolute path to scripts/qa-mcp.mjs. Sign in with the same fictional .test learner as the web UI.":
     "Запустите pnpm lab:workspace, чтобы сохранять учебные данные. Подключите stdio MCP-сервер к совместимому ИИ-клиенту через node и абсолютный путь scripts/qa-mcp.mjs. Используйте тот же вымышленный аккаунт .test, что и в веб-интерфейсе.",
-  "Tools read the OpenAPI contract, create requirements and cases, run real tests, import the results and register defects. Remote MCP and autonomous model orchestration are not deployed yet.":
-    "Инструменты читают OpenAPI, создают требования и кейсы, выполняют тесты, импортируют результаты и регистрируют дефекты. Удалённый MCP и автономная работа моделей пока не развёрнуты.",
+  "This endpoint is available for connection, not yet connected to your AI client. Use OAuth, log in with your practice account and approve only the scopes you need.":
+    "Адрес доступен для подключения, но это не означает, что ИИ-клиент уже подключён. Выберите OAuth, войдите в учебный аккаунт и разрешите только необходимые права.",
+  "For ChatGPT, add a custom MCP server in Plugins if your account supports it. Confirm the exact callback with the administrator.":
+    "В ChatGPT добавьте пользовательский MCP-сервер в разделе Plugins, если функция доступна на вашем аккаунте. Уточните точный callback у администратора.",
+  "Official ChatGPT connection guide":
+    "Официальная инструкция по подключению ChatGPT",
+  "Revoke all remote agent access tokens for your own workspace?":
+    "Отозвать все токены удалённых агентов для вашего рабочего пространства?",
+  "MCP URL copied": "URL MCP скопирован",
+  "Copy the URL manually": "Скопируйте URL вручную",
+  "Local MCP runs disposable automated suites. Remote MCP supports scoped consistency checks, trace evidence and isolated practice tasks; full regression runs locally or in CI. No model API is called by FinTest.":
+    "Локальный MCP запускает автотесты в одноразовой среде. Удалённый MCP поддерживает проверки своих данных, трассировку и изолированные учебные задачи; полный регресс запускается локально или в CI. FinTest не обращается к API языковых моделей.",
   "Agent workflow": "Рабочий процесс агента",
   "Read the OpenAPI contract and requirements.":
     "Изучить контракт OpenAPI и требования.",

@@ -75,7 +75,13 @@ export function requireQaConfig(
       try {
         const u = new URL(x)
         return (
-          u.protocol !== "https:" || Boolean(u.username || u.password || u.hash)
+          (u.protocol !== "https:" &&
+            !(
+              u.protocol === "http:" &&
+              ["localhost", "127.0.0.1", "[::1]"].includes(u.hostname) &&
+              u.port
+            )) ||
+          Boolean(u.username || u.password || u.hash)
         )
       } catch {
         return true

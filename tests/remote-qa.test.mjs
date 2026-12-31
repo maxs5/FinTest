@@ -43,7 +43,7 @@ async function sign(scope){
   assert.equal((await form("/oauth/consent",body,{Origin:origin})).status,403)
   const consent=await form("/oauth/consent",body,{Origin:origin,Cookie:csrf})
   assert.equal(consent.status,303);const dest=new URL(consent.headers.get("location"))
-  assert.equal(dest.origin,"https://approved.example");assert.equal(dest.searchParams.get("state"),state)
+  assert.equal(dest.origin,"https://approved.example");assert.equal(dest.searchParams.get("state"),state);assert.equal(dest.searchParams.get("iss"),new URL(origin).href)
   const code=dest.searchParams.get("code");assert.ok(code)
   const requestToken={grant_type:"authorization_code",client_id:clientId,code,code_verifier:verifier,redirect_uri:redirect,resource:origin+"/mcp"}
   assert.equal((await form("/token",{...requestToken,code_verifier:randomBytes(48).toString("base64url")})).status,400)
@@ -131,7 +131,7 @@ test("REMOTE-01: resource discovery, exact DCR redirect allowlist, PKCE and one-
   const md=await(await fetch(origin+"/.well-known/oauth-protected-resource/mcp")).json()
   assert.equal(md.resource,origin+"/mcp")
   const as=await(await fetch(origin+"/.well-known/oauth-authorization-server")).json()
-  assert.deepEqual(as.token_endpoint_auth_methods_supported,["none"])
+  assert.deepEqual(as.token_endpoint_auth_methods_supported,["none"]);assert.equal(as.authorization_response_iss_parameter_supported,true);assert.equal(as.issuer,new URL(origin).href)
   const register=(uri)=>fetch(origin+"/register",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({redirect_uris:[uri],token_endpoint_auth_method:"none",client_name:"Integration client",grant_types:["authorization_code","refresh_token"],response_types:["code"]})})
   assert.equal((await register("https://attacker.example/callback")).status,400)
   const ok=await register(redirect);assert.equal(ok.status,201);clientId=(await ok.json()).client_id
@@ -172,4 +172,87 @@ test("REMOTE-03: deployed routes remain one gateway, and malformed origin is den
   const config=JSON.parse(await (await import("node:fs/promises")).readFile(new URL("../vercel.json",import.meta.url),"utf8"))
   for(const path of ["/api/auth","/api/qa","/api/transfers","/api/reset","/api/team","/api/mentor","/api/events","/mcp","/token","/.well-known/oauth-protected-resource/mcp"])assert.ok(config.rewrites.some(r=>r.source===path&&r.destination.startsWith("/api/gateway?")))
   const r=await fetch(origin+"/mcp",{method:"POST",headers:{Origin:"https://untrusted.example","Content-Type":"application/json"},body:"{}"});assert.equal(r.status,403)
+})
+
+test("REMOTE-04: SDK discovers authorization, registers itself, uses consent and reconnects without preloaded tokens",async()=>{
+  let clientInfo,tokens,verifier,url
+  const state=randomUUID()
+  const authProvider={
+    redirectUrl:redirect,
+    clientMetadata:{client_name:"SDK discovery test",redirect_uris:[redirect],token_endpoint_auth_method:"none",grant_types:["authorization_code","refresh_token"],response_types:["code"],scope:"qa:read"},
+    state:()=>state,
+    clientInformation:()=>clientInfo,
+    saveClientInformation:value=>{clientInfo=value},
+    tokens:()=>tokens,
+    saveTokens:value=>{tokens=value},
+    redirectToAuthorization:value=>{url=value},
+    saveCodeVerifier:value=>{verifier=value},
+    codeVerifier:()=>verifier,
+  }
+  const make=()=>new StreamableHTTPClientTransport(new URL(origin+"/mcp"),{authProvider})
+  const agent=new Client({name:"discovery-client",version:"1.0.0"}),transport=make()
+  try{
+    await assert.rejects(agent.connect(transport),/Unauthorized/i)
+    assert.ok(clientInfo?.client_id&&url&&verifier)
+    assert.equal(url.searchParams.get("state"),state)
+    assert.equal(url.searchParams.get("resource"),origin+"/mcp")
+    assert.equal(url.searchParams.get("scope"),"qa:read")
+    const page=await fetch(url,{redirect:"manual"})
+    assert.equal(page.status,200)
+    const request=(await page.text()).match(/name="request" value="([a-f0-9]+)"/)[1]
+    const consent=await form("/oauth/consent",{request,email,password,decision:"approve"},{Origin:origin,Cookie:page.headers.get("set-cookie").split(";")[0]})
+    assert.equal(consent.status,303)
+    const dest=new URL(consent.headers.get("location"))
+    assert.equal(dest.searchParams.get("iss"),new URL(origin).href)
+    assert.equal(dest.searchParams.get("state"),state)
+    await transport.finishAuth(dest.searchParams.get("code"))
+    assert.equal(tokens.scope,"qa:read")
+    const connected=new Client({name:"discovery-client",version:"1.0.0"})
+    try{
+      await connected.connect(make())
+      const result=await connected.callTool({name:"qa_run_consistency",arguments:{}})
+      assert.equal(result.isError??false,false)
+      assert.equal(result.structuredContent.data.status,"PASSED_WITH_SKIPS")
+      const denied=await connected.callTool({name:"qa_start_ticket",arguments:{taskKey:"INC-101"}})
+      assert.equal(denied.isError,true)
+    }finally{await connected.close()}
+  }finally{await agent.close()}
+})
+test("REMOTE-05: scoped remote agent reproduces candidate defect, records evidence and submits linked bug",async()=>{
+  const tokens=await sign("qa:read qa:write"),agent=await connect(tokens.access_token)
+  const call=async(name,args={})=>{
+    const result=await agent.callTool({name,arguments:args})
+    assert.equal(result.isError??false,false,JSON.stringify(result))
+    return result.structuredContent
+  }
+  try {
+    const before=await pg.query("SELECT id,balance FROM accounts WHERE user_id=$1 ORDER BY id",[learner.id])
+    assert.ok((await call("qa_list_practice")).data.tasks.some(t=>t.key==="INC-101"))
+    await call("qa_start_ticket",{taskKey:"INC-101"})
+    const input={taskKey:"INC-101",amount:"10.00",idempotencyKey:"remote-candidate"}
+    const first=await call("qa_candidate_request",input),second=await call("qa_candidate_request",input)
+    assert.equal(first.httpStatus,201);assert.equal(second.httpStatus,200);assert.notDeepEqual(first.data,second.data)
+    assert.equal((await call("qa_candidate_request",{...input,amount:"11.00"})).httpStatus,409)
+    const trace=(await call("qa_read_trace",{requestId:second.requestId})).data
+    assert.equal(trace.evidenceStatus,"FOUND");assert.equal(trace.practice.length,3);assert.equal(trace.ledger.length,0)
+    const req=(await call("qa_create_requirement",{title:"Retry candidate",specification:"Identical retry must not debit again"})).data
+    const tc=(await call("qa_create_case",{requirementId:req.id,title:"Retry",steps:"Send same request twice",expected:"No additional debit",priority:"HIGH"})).data
+    const run=(await call("qa_create_run",{title:"Remote agent run",environment:"QA"})).data
+    const result=(await call("qa_record_result",{runId:run.id,caseId:tc.id,status:"FAILED",evidence:JSON.stringify({first:first.data,second:second.data}),requestId:second.requestId})).data
+    const bug=(await call("qa_create_bug",{resultId:result.id,title:"Retry debits again",steps:"Repeat identical request",expected:"No extra debit",actual:"Candidate balance changed",severity:"HIGH"})).data
+    assert.equal((await call("qa_submit_ticket",{taskKey:"INC-101",resultId:result.id,bugId:bug.id})).data.status,"SUBMITTED")
+    assert.equal((await call("qa_list_practice")).data.progress.find(p=>p.task_key==="INC-101").bug_id,bug.id)
+    assert.deepEqual((await pg.query("SELECT id,balance FROM accounts WHERE user_id=$1 ORDER BY id",[learner.id])).rows,before.rows)
+    const other=await createLabService(db).register({email:"oauth-other@example.test",name:"Other",password})
+    const otherRequest=randomUUID(),practice=(await import("../server/practice-service.ts")).createPracticeService(db)
+    await practice.write(other.user.id,{action:"start",taskKey:"INC-101"},randomUUID())
+    await practice.write(other.user.id,{action:"sandbox.run",taskKey:"INC-101",amount:"10",idempotencyKey:"foreign"},otherRequest)
+    assert.equal((await call("qa_read_trace",{requestId:otherRequest})).data.evidenceStatus,"NOT_FOUND")
+    assert.ok(!(await call("qa_list_practice")).data.calls.some(c=>c.request_id===otherRequest))
+  }finally{await agent.close()}
+})
+test("REMOTE-06: configuration permits only explicit loopback callback ports or HTTPS, not arbitrary HTTP",()=>{
+  const env={FINTEST_ENVIRONMENT:"qa",FINTEST_QA_DATABASE_URL:"postgresql://qa:pw@qa-test.example/neondb?sslmode=require",FINTEST_QA_DB_HOST:"qa-test.example",FINTEST_QA_DB_NAME:"neondb",FINTEST_QA_INSTANCE_ID:randomUUID(),FINTEST_QA_ORIGIN:"https://qa.example"}
+  for(const url of ["https://chatgpt.com/connector_platform_oauth_redirect","http://127.0.0.1:53180/oauth/callback","http://localhost:53180/oauth/callback","http://[::1]:53180/oauth/callback"])assert.deepEqual(requireQaConfig({...env,FINTEST_OAUTH_REDIRECT_URIS:url}).redirects,[url])
+  for(const url of ["http://localhost.evil.example:53180/callback","http://192.168.1.1:53180/callback","http://localhost/callback","https://user:pass@example.com/callback","https://example.com/callback#fragment"])assert.throws(()=>requireQaConfig({...env,FINTEST_OAUTH_REDIRECT_URIS:url}),/REDIRECT_CONFIG_INVALID/)
 })

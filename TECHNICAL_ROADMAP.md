@@ -12,7 +12,7 @@
 | 6. RU/EN и рабочая навигация, настройки, поиск, уведомления | Реализовано; language control только после входа; браузерные тесты и cloud rollout. |
 | 7. Трассировка и evidence | Реализовано; связь HTTP → bank/ledger → event/consumer → audit → QA, JSON. |
 | 8. Локальные агенты и автопроверки | Реализовано: CLI regression/browser, MCP practice lifecycle и read-only SQL checks. Проверять актуальные результаты в PROJECT.md. |
-| 9. Внешнее подключение агента | Код OAuth/MCP есть, локальные OAuth tests пройдены. Следующее: подтвердить исправление диагностики Vercel function compiler, проверить конкретный клиент, точный redirect URI, consent, scopes, отзыв и изоляцию на QA. Remote feature закрыта до проверки. |
+| 9. Внешнее подключение агента | Remote MCP: scoped checks, trace, candidate lifecycle; 11 локальных tests (включая SDK discovery, DCR, PKCE и consent). Vercel compiler исправлен в предыдущей ветке; конкретный клиент, callback и облачный OAuth ещё нуждаются в проверке. |
 | 10. Реальный Kafka/логи и дополнительные окружения | Отдельный локальный стенд с бесплатными open-source компонентами, только после проверки ресурсов и доступа к Docker. Не заменять работающий QA сервер, не подключать платные облачные сервисы. |
 | 11. Приёмка | Проверить реальные сценарии на QA, устранить выявленные проблемы, документировать результат. Main и исходный production не менять. |
 

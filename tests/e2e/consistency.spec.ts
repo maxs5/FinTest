@@ -11,6 +11,8 @@ test("UI-09: run actual read-only bank checks and distinguish skipped data",asyn
  await expect(page.getByRole("heading",{name:"Overview"})).toBeVisible()
  await page.getByRole("button",{name:"Automation & agents",exact:true}).click()
  await expect(page.getByRole("heading",{name:"Bank consistency checks"})).toBeVisible()
+ await expect(page.getByText("Remote connection is not configured on this origin. Local MCP remains available.")).toBeVisible()
+ await expect(page.getByRole("button",{name:"Copy MCP URL"})).toHaveCount(0)
  await page.getByRole("button",{name:"Run consistency checks"}).click()
  await expect(page.getByText("ACCOUNT-LEDGER · PASSED")).toBeVisible()
  await expect(page.getByText("PAYMENT-LEDGER · SKIPPED")).toBeVisible()

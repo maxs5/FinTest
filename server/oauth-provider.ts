@@ -335,7 +335,7 @@ export function createOAuthProvider(
       const row = consumed[0],
         destination = new URL(row.redirect_uri)
       destination.searchParams.set("state", String(row.state))
-      destination.searchParams.set("iss", origin + "/")
+      destination.searchParams.set("iss", new URL(origin).href)
       if (!user) {
         destination.searchParams.set("error", "access_denied")
         return destination.href
