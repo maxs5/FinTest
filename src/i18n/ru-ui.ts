@@ -226,6 +226,13 @@ export const ruUi: Record<string, string> = {
   "Checking availability…": "Проверка доступности…",
   "Fault injection is available only in the local lab. It is disabled in hosted environments.":
     "Внедрение сбоев доступно только локально. В облаке отключено.",
+  "Elasticsearch & Kibana: local log practice":
+    "Elasticsearch и Kibana: локальная практика логов",
+  "Investigate a real synthetic HTTP 503, distinguish it from a committed payment, find the retry and trace the consumer by Request ID in Kibana Discover.":
+    "Исследуйте реальный учебный HTTP 503, отличите его от проведённого платежа, найдите повтор и работу обработчика по Request ID в Kibana Discover.",
+  "Requires a dedicated local Elastic Basic stack. Only synthetic allowlisted logs are indexed; the cloud website does not run Kibana.":
+    "Нужен отдельный локальный Elastic Basic. Индексируются только разрешённые синтетические логи; облачный сайт не запускает Kibana.",
+  "Kibana setup and log exercises": "Настройка Kibana и задания по логам",
   "Apache Kafka: local practice": "Apache Kafka: локальная практика",
   "Use a real local Kafka broker to test event delivery, duplicate processing, retries, dead-letter topics, redrive and committed offsets. The cloud bank still uses PostgreSQL outbox.":
     "Используйте настоящий локальный брокер Kafka для проверки доставки событий, дублей, повторных попыток, DLQ, возврата в обработку и фиксации offsets. Облачный банк по-прежнему использует PostgreSQL outbox.",

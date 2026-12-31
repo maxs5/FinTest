@@ -557,6 +557,32 @@ export function AgentQA() {
       </Card>
       <Card className="p-5">
         <h2 className="font-semibold">
+          {tr("Elasticsearch & Kibana: local log practice")}
+        </h2>
+        <p className="mt-2 text-sm">
+          {tr(
+            "Investigate a real synthetic HTTP 503, distinguish it from a committed payment, find the retry and trace the consumer by Request ID in Kibana Discover.",
+          )}
+        </p>
+        <code className="mt-3 block text-sm">
+          pnpm --silent qa:agent run logs
+        </code>
+        <p className="mt-2 text-sm text-muted">
+          {tr(
+            "Requires a dedicated local Elastic Basic stack. Only synthetic allowlisted logs are indexed; the cloud website does not run Kibana.",
+          )}
+        </p>
+        <a
+          className="mt-2 block text-sm underline"
+          href="https://github.com/maxs5/FinTest/blob/feat/fin-test-kibana-lab/docs/logs-lab.md"
+          target="_blank"
+          rel="noreferrer"
+        >
+          {tr("Kibana setup and log exercises")}
+        </a>
+      </Card>
+      <Card className="p-5">
+        <h2 className="font-semibold">
           {tr("Controlled incident: lost payment response")}
         </h2>
         <p className="mt-2 text-sm">

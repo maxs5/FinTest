@@ -32,7 +32,9 @@
     "test:standards": "node --experimental-transform-types --test tests/code-size.test.mjs tests/i18n.test.mjs",
     "test:runtime": "node --test tests/emitted-runtime.test.mjs",
     "lab:kafka": "node --experimental-transform-types scripts/kafka-lab.mjs",
-    "test:kafka-guard": "node --experimental-transform-types --test tests/kafka-guard.test.mjs"
+    "test:kafka-guard": "node --experimental-transform-types --test tests/kafka-guard.test.mjs",
+    "lab:logs": "node --experimental-transform-types scripts/log-lab.mjs",
+    "test:logs-guard": "node --experimental-transform-types --test tests/logs-guard.test.mjs"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "1.32.3",

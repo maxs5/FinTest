@@ -713,3 +713,16 @@ test("QA-KAFKA: imported Kafka results stay supplied evidence, scoped and idempo
   assert.equal((await workspace()).results.filter(r=>r.run_id===res.body.data.id).length,1)
   assert.ok(!(await workspace(otherQa.cookie)).runs.some(r=>r.id===res.body.data.id))
 })
+
+
+test("QA-LOGS: API accepts scoped imported logs suite and OpenAPI describes both local integrations",async()=>{
+  const schema=JSON.parse(await readFile(new URL("../public/openapi.json",import.meta.url),"utf8")).components.schemas.QaAction
+  const action=schema.oneOf.find(x=>x.properties.action.const==="report.import")
+  assert.ok(action.properties.report.properties.suite.enum.includes("kafka"))
+  assert.ok(action.properties.report.properties.suite.enum.includes("logs"))
+  const report={runId:"dddddddd-dddd-dddd-dddd-dddddddddddd",suite:"logs",environment:"local-disposable-pglite",checks:[{name:"LOG fixture: indexed evidence",status:"passed"}]}
+  const res=await qa("report.import",{report})
+  assert.equal(res.status,200);assert.equal(res.body.data.source,"IMPORTED")
+  assert.equal((await qa("report.import",{report})).body.data.replayed,true)
+  assert.ok(!(await workspace(otherQa.cookie)).runs.some(r=>r.id===res.body.data.id))
+})

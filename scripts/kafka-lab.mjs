@@ -2,7 +2,7 @@
 // All bank data is disposable. The broker must be local, explicit, and unauthenticated.
 import assert from "node:assert/strict"
 import { setTimeout as delay } from "node:timers/promises"
-import { openKafkaFixture } from "./kafka/fixture.mjs"
+import { openDisposableBank } from "./disposable-bank.mjs"
 import { localBroker,openKafkaBroker } from "./kafka/broker.mjs"
 
 const keepTopics=process.argv.slice(2).includes("--keep-topics")
@@ -15,7 +15,7 @@ const outcome={environment:"local-disposable-pglite",transport:"Apache Kafka",st
 try{
   bus=await openKafkaBroker(address,keepTopics)
   Object.assign(outcome,{runId:bus.runId,broker:bus.broker,clusterId:bus.clusterId,topics:bus.topics,consumerGroup:bus.group,records:bus.records,keepTopics})
-  bank=await openKafkaFixture()
+  bank=await openDisposableBank()
   const {api}=bank,accounts=(await api("/api/accounts")).data
   const transfer=async(amount,idempotencyKey)=>{
     const res=await api("/api/transfers",{sourceAccountId:accounts.accounts[0].id,destinationAccountId:accounts.recipients[0].id,amount,idempotencyKey},201)

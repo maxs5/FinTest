@@ -13,7 +13,7 @@
 | 7. Трассировка и evidence | Реализовано; связь HTTP → bank/ledger → event/consumer → audit → QA, JSON. |
 | 8. Локальные агенты и автопроверки | Реализовано: CLI regression/browser, MCP practice lifecycle и read-only SQL checks. Проверять актуальные результаты в PROJECT.md. |
 | 9. Внешнее подключение агента | Remote MCP: scoped checks, trace, candidate lifecycle; 11 локальных tests (включая SDK discovery, DCR, PKCE и consent). Vercel compiler исправлен в предыдущей ветке; облачный OAuth и callback проверены реальным SDK-клиентом, пользовательский AI-клиент отдельно. |
-| 10. Реальный Kafka/логи и дополнительные окружения | Реальный локальный Apache Kafka (Java 21, KRaft, без Docker), отдельные topic/group, 11 проверок доставки/offset/trace, CLI/MCP suite. Cloud банк не меняется. Отдельная система Elasticsearch/Kibana и дополнительные окружения остаются следующими этапами. |
+| 10. Реальный Kafka/логи и дополнительные окружения | Реальный локальный Apache Kafka (Java 21, KRaft, без Docker), отдельные topic/group, 11 проверок доставки/offset/trace, CLI/MCP suite. Cloud банк не меняется. Отдельный локальный Elasticsearch/Kibana Basic log lab реализуется; полный стек проверяется отдельным CI job. Дополнительные окружения остаются отдельно. |
 | 11. Приёмка | Проверить реальные сценарии на QA, устранить выявленные проблемы, документировать результат. Main и исходный production не менять. |
 
 Порядок: PLAN → IMPLEMENT → VERIFY → TEST → DOCUMENT → COMPLETE → NEXT. На каждый этап новая ветка. Не считать код подтверждённым production-результатом, пока соответствующий входной сценарий не проверен.

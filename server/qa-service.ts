@@ -306,6 +306,7 @@ export function createQaService(db: Database) {
                 "browser",
                 "mcp",
                 "kafka",
+                "logs",
               ])
             if (
               report.environment !== "local-disposable-pglite" ||

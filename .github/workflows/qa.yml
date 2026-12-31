@@ -22,6 +22,7 @@ jobs:
       - run: pnpm install --frozen-lockfile --ignore-scripts
       - run: pnpm test:standards
       - run: pnpm test:kafka-guard
+      - run: pnpm test:logs-guard
       - run: pnpm build
       - name: Run agent-readable regression
         run: node scripts/qa-agent.mjs run regression > qa-report.json
@@ -79,4 +80,40 @@ jobs:
         with:
           name: qa-kafka-report
           path: qa-kafka-report.json
+          if-no-files-found: ignore
+  logs-lab:
+    # Run the resource-intensive, free local stack only for the log lab branch.
+    if: startsWith(github.ref_name, 'feat/fin-test-kibana-')
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: corepack enable
+      - run: pnpm install --frozen-lockfile --ignore-scripts
+      - name: Get pinned free Elastic stack
+        shell: bash
+        run: |
+          cd "$RUNNER_TEMP"
+          es=elasticsearch-9.6.0-linux-x86_64.tar.gz
+          kb=kibana-9.6.0-linux-x86_64.tar.gz
+          curl --fail --location --max-time 240 -o "$es" "https://artifacts.elastic.co/downloads/elasticsearch/$es"
+          echo "7a8f2dc3e808ec3846da9cec21a5ddcba8cbac570d5180e35efe1dc990eef2399be25edebb21362524ad40b0cf8fdc7a956dffe95c99901dd15f4df1a54e255e  $es" | sha512sum -c -
+          tar -xzf "$es"
+          rm "$es"
+          curl --fail --location --max-time 240 -o "$kb" "https://artifacts.elastic.co/downloads/kibana/$kb"
+          echo "d1ebb2e869da953e57cc96ea7a0125572d393c396be750fe6dfecfecc682e6b7360dc7b3ef7b070160b1c6e440ccd630c833e228c8e0f9647174343e4ba26d34  $kb" | sha512sum -c -
+          tar -xzf "$kb"
+          rm "$kb"
+          echo "ELASTIC_HOME=$RUNNER_TEMP/elasticsearch-9.6.0" >> "$GITHUB_ENV"
+          echo "KIBANA_HOME=$RUNNER_TEMP/kibana-9.6.0" >> "$GITHUB_ENV"
+      - name: Run Elasticsearch and Kibana on Basic
+        run: bash scripts/observability/run-local.sh > qa-logs-report.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: qa-logs-report
+          path: qa-logs-report.json
           if-no-files-found: ignore

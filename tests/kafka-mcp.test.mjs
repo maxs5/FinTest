@@ -3,12 +3,12 @@ import assert from "node:assert/strict"
 import { randomUUID } from "node:crypto"
 import { Client } from "@modelcontextprotocol/sdk/client/index.js"
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js"
-import { openKafkaFixture } from "../scripts/kafka/fixture.mjs"
+import { openDisposableBank } from "../scripts/disposable-bank.mjs"
 import { localBroker } from "../scripts/kafka/broker.mjs"
 
 test("KAFKA-MCP-01: SDK starts real Kafka suite and imports evidence in a different disposable learner",{timeout:140000},async()=>{
   const broker=localBroker(process.env.FINTEST_KAFKA_BROKER).address
-  const fixture=await openKafkaFixture()
+  const fixture=await openDisposableBank()
   const client=new Client({name:"FinTest Kafka MCP integration test",version:"1.0.0"})
   try{
     await client.connect(new StdioClientTransport({command:process.execPath,args:["scripts/qa-mcp.mjs"],cwd:process.cwd(),env:{PATH:process.env.PATH??"",HOME:process.env.HOME??"",FINTEST_QA_PORT:String(fixture.port),FINTEST_KAFKA_BROKER:broker},stderr:"pipe"}))
