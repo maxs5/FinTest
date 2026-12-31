@@ -29,7 +29,7 @@ import {
 import { useState, type ReactNode } from "react"
 import { IconButton } from "./ui"
 
-export type PageId = "overview" | "accounts" | "activity" | "transfer" | "cards" | "payments" | "exchange" | "qa-dashboard" | "requirements" | "test-cases" | "test-runs" | "bugs" | "releases" | "api" | "environments" | "reports" | "logs" | "agent-qa" | "team-admin" | "mentor" | "mentor-feedback" | "events"
+export type PageId = "overview" | "accounts" | "activity" | "transfer" | "cards" | "payments" | "exchange" | "qa-dashboard" | "requirements" | "test-cases" | "test-runs" | "bugs" | "releases" | "api" | "environments" | "reports" | "logs" | "agent-qa" | "team-admin" | "mentor" | "mentor-feedback" | "events" | "practice"
 
 type NavItem = {
   id: PageId
@@ -48,6 +48,7 @@ const bankNav: NavItem[] = [
 ]
 
 const qaNav: NavItem[] = [
+  { id: "practice", label: "Practice backlog", icon: BookOpenCheck },
   { id: "qa-dashboard", label: "QA overview", icon: FlaskConical },
   { id: "requirements", label: "Requirements", icon: BookOpenCheck },
   { id: "test-cases", label: "Test cases", icon: FileCheck2 },

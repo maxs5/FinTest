@@ -15,7 +15,7 @@ const requiredTables = [
   "lab_exchanges",
   "lab_scenarios",
   "qa_requirements","qa_cases","qa_releases","qa_runs","qa_results","qa_bugs",
-  "qa_deployment_identity","qa_invites","qa_auth_attempts","qa_oauth_clients","qa_oauth_pending","qa_oauth_codes","qa_oauth_tokens","qa_team_roles","qa_mentor_assignments","qa_mentor_comments","lab_events","lab_event_attempts",
+  "qa_deployment_identity","qa_invites","qa_auth_attempts","qa_oauth_clients","qa_oauth_pending","qa_oauth_codes","qa_oauth_tokens","qa_team_roles","qa_mentor_assignments","qa_mentor_comments","lab_events","lab_event_attempts","qa_practice_progress","qa_practice_calls",
 ]
 
 function requireDatabaseUrl() {
@@ -71,7 +71,7 @@ async function verifySchema() {
         WHERE id = ANY($1::text[])
         ORDER BY id
       `,
-      [["0001_create_schema_migrations", "0002_create_fintech_schema", "0003_create_lab_sessions","0004_create_payment_exchange_lab","0005_create_qa_workspace","0006_create_qa_access_oauth","0007_create_qa_team","0008_create_lab_events"]],
+      [["0001_create_schema_migrations", "0002_create_fintech_schema", "0003_create_lab_sessions","0004_create_payment_exchange_lab","0005_create_qa_workspace","0006_create_qa_access_oauth","0007_create_qa_team","0008_create_lab_events","0009_create_qa_practice"]],
     )
 
     const appliedMigrations = new Set(
@@ -86,6 +86,7 @@ async function verifySchema() {
       "0006_create_qa_access_oauth",
       "0007_create_qa_team",
       "0008_create_lab_events",
+      "0009_create_qa_practice",
     ]
     const missingMigrations = requiredMigrations.filter(
       (migration) => !appliedMigrations.has(migration),
@@ -98,7 +99,7 @@ async function verifySchema() {
     }
 
     console.log(
-      `Schema verification passed: ${requiredTables.length} fintech tables and migrations 0001-0008 are present.`,
+      `Schema verification passed: ${requiredTables.length} fintech tables and migrations 0001-0009 are present.`,
     )
   } finally {
     client.release()

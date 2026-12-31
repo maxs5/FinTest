@@ -9,13 +9,13 @@ import { makeHandler } from "../server/http.ts"
 let pg, server, base
 let alice, bob, aliceAccount, aliceRecipient, bobAccount
 const endpoints = new Map()
-const migrationNames = ["0001_create_schema_migrations", "0002_create_fintech_schema", "0003_create_lab_sessions","0004_create_payment_exchange_lab","0005_create_qa_workspace","0006_create_qa_access_oauth","0007_create_qa_team","0008_create_lab_events"]
+const migrationNames = ["0001_create_schema_migrations", "0002_create_fintech_schema", "0003_create_lab_sessions","0004_create_payment_exchange_lab","0005_create_qa_workspace","0006_create_qa_access_oauth","0007_create_qa_team","0008_create_lab_events","0009_create_qa_practice"]
 before(async () => {
   pg = new PGlite({ extensions: { pgcrypto } })
   await pg.waitReady
   for (const name of migrationNames) await pg.exec(await readFile(new URL("../database/migrations/"+name+".sql", import.meta.url),"utf8"))
   const db = {query:(sql,params)=>pg.query(sql,params),transaction:(fn)=>pg.transaction(tx=>fn(tx))}
-  for (const name of ["auth","accounts","transactions","transfers","logs","cards","payments","exchange","scenarios","qa","reset","team","mentor","events"]) endpoints.set("/api/"+name,makeHandler(name,db,false,true))
+  for (const name of ["auth","accounts","transactions","transfers","logs","cards","payments","exchange","scenarios","qa","reset","team","mentor","events","practice"]) endpoints.set("/api/"+name,makeHandler(name,db,false,true))
   server = createServer((req,res)=>{
     const handler=endpoints.get(new URL(req.url,"http://localhost").pathname)
     if(!handler){res.statusCode=404;return res.end()}
@@ -34,9 +34,9 @@ async function request(path,{method="GET",cookie,body,headers={}}={}){
 }
 const signup=(name)=>request("/api/auth",{method:"POST",body:{action:"register",email:name+"@example.test",password:"FakePassword123",name}})
 const transfer=(cookie,overrides={})=>request("/api/transfers",{method:"POST",cookie,body:{sourceAccountId:aliceAccount.id,destinationAccountId:aliceRecipient.id,amount:"125.05",idempotencyKey:"first-transfer",description:"QA practice",...overrides}})
-test("the eight migrations create actual domain, session, team and event tables",async()=>{
+test("the nine migrations create actual practice, domain, session, team and event tables",async()=>{
   const {rows}=await pg.query("SELECT table_name FROM information_schema.tables WHERE table_schema='public'")
-  assert.equal(rows.length,32)
+  assert.equal(rows.length,34)
 })
 test("private signup, password hashing, cookie, and duplicate rejection",async()=>{
   const bad=await request("/api/auth",{method:"POST",body:{action:"register",email:"real@example.com",password:"FakePassword123",name:"Fake"}})
@@ -515,4 +515,76 @@ test("EVENT-04: payment and FX publish distinct events; reset clears queue and n
   assert.equal((await post("/api/reset",eventUser.cookie,{confirmation:"RESET_BANK",idempotencyKey:"event-reset"})).status,200)
   const after=await events(eventUser.cookie);assert.deepEqual(after.events,[]);assert.deepEqual(after.attempts,[]);assert.deepEqual(after.notifications,[])
   assert.ok((await request("/api/logs?requestId="+bankEvent.source_request_id,{cookie:eventUser.cookie})).body.data.some(l=>l.action==="EVENT_PROCESSED"))
+})
+
+let practiceUser,practiceOther,practiceRequest,practiceResult,practiceBug
+const practice=(cookie,taskKey,action,more={})=>post("/api/practice",cookie,{taskKey,action,...more})
+const practices=async cookie=>(await request("/api/practice",{cookie})).body.data
+test("PRACTICE-01: private task catalog, persisted start, strict input and isolated candidate state",async()=>{
+  practiceUser=await signup("practice-qa");practiceOther=await signup("practice-other")
+  const p=practiceUser.cookie,o=practiceOther.cookie
+  assert.equal((await request("/api/practice")).status,401)
+  assert.equal((await practices(p)).tasks.length,7)
+  assert.equal((await practice(p,"INC-101","sandbox.run",{amount:"10",idempotencyKey:"p1"})).status,404)
+  assert.equal((await practice(p,"invalid","start")).status,404)
+  assert.equal((await practice(p,"INC-101","start",{userId:practiceOther.body.data.id})).status,400)
+  assert.equal((await practice(p,"INC-101","start")).status,200)
+  assert.equal((await practice(p,"INC-101","start")).status,200)
+  assert.equal((await practices(p)).progress.length,1)
+  assert.equal((await practices(o)).progress.length,0)
+  assert.equal((await practice(p,"BANK-101","start")).status,200)
+  assert.equal((await practice(p,"BANK-101","sandbox.run",{amount:"10",idempotencyKey:"p1"})).status,400)
+  assert.equal((await practice(o,"INC-101","sandbox.reset")).status,404)
+})
+test("PRACTICE-02: candidate retry defect is real, traceable, and never touches bank or foreign workspace",async()=>{
+  const p=practiceUser.cookie,o=practiceOther.cookie
+  const before=await request("/api/accounts",{cookie:p})
+  const req={amount:"10.00",idempotencyKey:"p1"}
+  const a=await practice(p,"INC-101","sandbox.run",req)
+  const b=await practice(p,"INC-101","sandbox.run",req)
+  assert.equal(a.status,201);assert.equal(b.status,200)
+  assert.equal(a.body.data.balance,"990.00");assert.equal(b.body.data.balance,"980.00")
+  practiceRequest=b.headers.get("x-request-id")
+  assert.equal(b.body.meta.requestId,practiceRequest)
+  assert.equal((await practice(p,"INC-101","sandbox.run",{...req,amount:"11.00"})).status,409)
+  assert.equal((await practice(p,"INC-101","sandbox.run",{amount:"0",idempotencyKey:"p2"})).status,400)
+  const w=await practices(p);assert.equal(w.calls.length,4);assert.ok(w.calls.some(x=>x.request_id===practiceRequest&&x.http_status===200))
+  assert.equal(w.progress.find(x=>x.task_key==="INC-101").balance_cents,98000)
+  assert.deepEqual((await request("/api/accounts",{cookie:p})).body.data,before.body.data)
+  assert.equal((await request("/api/transactions",{cookie:p})).body.data.length,1)
+  assert.equal((await practices(o)).calls.length,0)
+  assert.equal((await practice(o,"INC-101","start")).status,200)
+  assert.equal((await practices(o)).progress[0].balance_cents,100000)
+  assert.equal((await practice(p,"INC-101","sandbox.reset")).status,200)
+  assert.equal((await practices(p)).calls.length,4)
+  assert.equal((await practice(p,"INC-101","sandbox.run",req)).status,201)
+  assert.equal((await practices(p)).progress.find(x=>x.task_key==="INC-101").generation,2)
+})
+test("PRACTICE-03: candidate exchange precision mismatch isolated, normal bank exchange still correct",async()=>{
+  const p=practiceUser.cookie
+  await practice(p,"INC-102","start")
+  const a=await practice(p,"INC-102","sandbox.run",{amount:"1.50",idempotencyKey:"fx"})
+  assert.equal(a.status,201);assert.equal(a.body.data.fee,"0.01");assert.equal(a.body.data.received,"1.64")
+  const b=await practice(p,"INC-102","sandbox.run",{amount:"1.50",idempotencyKey:"fx"})
+  assert.equal(b.status,200);assert.equal(b.body.data.balance,"998.50");assert.equal(b.body.data.receivedBalance,"1.64")
+  const accounts=(await request("/api/accounts",{cookie:p})).body.data.accounts
+  const actual=await post("/api/exchange",p,{amount:"1.50",sourceAccountId:accounts[0].id,idempotencyKey:"bank-precision"})
+  assert.equal(actual.status,201);assert.equal(actual.body.data.fee,"0.02000000");assert.equal(actual.body.data.received,"1.63000000")
+})
+test("PRACTICE-04: submission requires own manual result and incident call plus linked bug; bank reset preserves it",async()=>{
+  const p=practiceUser.cookie,o=practiceOther.cookie
+  const req=(await qa("requirement.create",{title:"Candidate retry",specification:"One debit per key"},p)).body.data
+  const tc=(await qa("case.create",{requirementId:req.id,title:"Repeated charge",steps:"Send twice",expected:"One debit",priority:"HIGH"},p)).body.data
+  const run=(await qa("run.create",{title:"Candidate QA",environment:"LOCAL"},p)).body.data
+  practiceResult=(await qa("result.record",{runId:run.id,caseId:tc.id,status:"FAILED",evidence:"Two candidate debits",requestId:practiceRequest},p)).body.data
+  practiceBug=(await qa("bug.create",{resultId:practiceResult.id,title:"Duplicate candidate debit",steps:"Send same key twice",expected:"One debit",actual:"Two debits",severity:"HIGH"},p)).body.data
+  assert.equal((await practice(o,"INC-101","submit",{resultId:practiceResult.id,bugId:practiceBug.id})).status,404)
+  assert.equal((await practice(p,"INC-101","submit",{resultId:practiceResult.id})).status,400)
+  assert.equal((await practice(p,"INC-102","submit",{resultId:practiceResult.id,bugId:practiceBug.id})).status,400)
+  assert.equal((await practice(p,"INC-101","submit",{resultId:practiceResult.id,bugId:practiceBug.id})).status,200)
+  assert.equal((await practice(p,"INC-101","sandbox.run",{amount:"10",idempotencyKey:"p3"})).status,409)
+  assert.equal((await post("/api/reset",p,{confirmation:"RESET_BANK",idempotencyKey:"practice-bank-reset"})).status,200)
+  const pState=(await practices(p)).progress.find(x=>x.task_key==="INC-101")
+  assert.equal(pState.status,"SUBMITTED");assert.equal(pState.bug_id,practiceBug.id)
+  assert.equal((await practices(p)).calls.filter(x=>x.task_key==="INC-101").length,5)
 })

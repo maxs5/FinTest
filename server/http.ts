@@ -13,8 +13,9 @@ import { createTeamAdminService } from "./team-admin-service.ts"
 import { createTeamMentorService } from "./team-mentor-service.ts"
 import { createBankResetService } from "./bank-reset-service.ts"
 import { createQaService } from "./qa-service.ts"
+import { createPracticeService } from "./practice-service.ts"
 
-export type Endpoint = "auth" | "accounts" | "transactions" | "transfers" | "logs" | "cards" | "payments" | "exchange" | "scenarios" | "qa" | "reset" | "team" | "mentor" | "events"
+export type Endpoint = "auth" | "accounts" | "transactions" | "transfers" | "logs" | "cards" | "payments" | "exchange" | "scenarios" | "qa" | "reset" | "team" | "mentor" | "events" | "practice"
 type ParsedRequest = IncomingMessage & { body?: unknown }
 const cookieName = "fintest_session"
 function sessionToken(req: IncomingMessage) {
@@ -77,6 +78,7 @@ export function makeHandler(
   const team = createTeamAdminService(db)
   const mentor = createTeamMentorService(db)
   const events = createEventService(db)
+  const practice = createPracticeService(db)
   const faults =
     allowFaults &&
     process.env.VERCEL !== "1" &&
@@ -106,6 +108,7 @@ export function makeHandler(
                   "team",
                   "mentor",
                   "events",
+                  "practice",
                 ].includes(endpoint)
               ? ["GET", "POST"]
               : ["GET"]
@@ -152,6 +155,19 @@ export function makeHandler(
         })
       }
       const user = await service.session(token)
+      if (endpoint === "practice") {
+        if (method === "GET")
+          return send(200, {
+            data: await practice.overview(user.id),
+            meta: { requestId },
+          })
+        const result = await practice.write(user.id, await body(req), requestId)
+        return send(result.status, {
+          data: result.data,
+          ...(result.status >= 400 ? { error: result.data.error } : {}),
+          meta: { requestId },
+        })
+      }
       if (endpoint === "events")
         return send(200, {
           data:

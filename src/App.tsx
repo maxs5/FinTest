@@ -26,6 +26,7 @@ import {
   AgentQA,
 } from "./features/lab/PaymentPages"
 
+import { PracticeLab } from "./features/lab/PracticeLab"
 import { EventLab } from "./features/lab/EventLab"
 import { TeamAdminPanel } from "./features/lab/TeamAdminPanel"
 import { MentorPanel, MentorFeedback } from "./features/lab/MentorPanel"
@@ -54,6 +55,7 @@ const pageIds: PageId[] = [
   "mentor",
   "mentor-feedback",
   "events",
+  "practice",
 ]
 
 function isPageId(value: string): value is PageId {
@@ -199,6 +201,7 @@ export default function App() {
     logs: <LiveLogs />,
     "agent-qa": <AgentQA />,
     events: <EventLab />,
+    practice: <PracticeLab onNavigate={setPage} />,
     "team-admin":
       user.role === "ADMIN" ? (
         <TeamAdminPanel />

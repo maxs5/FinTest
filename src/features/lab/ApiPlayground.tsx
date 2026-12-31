@@ -28,6 +28,7 @@ export function LiveApiPlayground() {
           "/api/qa",
           "/api/reset",
           "/api/events",
+          "/api/practice",
           "/api/logs",
           "/api/health",
           "/api/db-health",

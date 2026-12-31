@@ -42,3 +42,5 @@ pnpm --silent qa:agent run browser
 Gateway сводит банковские/OAuth/MCP маршруты в одну Vercel function, сохраняя публичные API пути; health endpoints остаются отдельными. Это снижает число serverless functions. Причина предыдущей ошибки Vercel без логов неизвестна. Автоматически не деплоить production.
 
 Справка: [MCP authorization specification](https://modelcontextprotocol.io/specification/2026-07-28/basic/authorization), [OpenAI MCP authentication](https://developers.openai.com/plugins/build/auth). Проверена локальная реализация HTTP OAuth и MCP SDK-клиент; публичный HTTPS endpoint, Vercel rewrites/runtime, Neon и подключение конкретного ChatGPT/Claude клиента пока не подтверждены.
+
+Миграция 0009 добавляет две таблицы для Practice backlog и отдельного sandbox. При переходе с 0008: guarded SQL с префиксом 8. Сверить идентификатор отдельной QA DB, 8 checksum и число записей до и после. После применения ожидается 34 таблицы и 9 миграций; старые записи неизменны.
