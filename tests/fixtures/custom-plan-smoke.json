@@ -1,0 +1,1 @@
+{"schemaVersion":1,"name":"Positive control: accepted transfer","revision":"candidate-v2","steps":[{"input":{"operation":"transfer","amount":"12.34","idempotencyKey":"control-1"},"assertions":[{"path":"status","operator":"eq","expected":201},{"path":"data.state.balances.EUR","operator":"eq","expected":"987.66"},{"path":"ui.eur","operator":"eq","expected":"EUR 987.66"}]}]}

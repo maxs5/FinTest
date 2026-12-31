@@ -15,13 +15,14 @@ import { createBankResetService } from "./bank-reset-service.ts"
 import { createQaService } from "./qa-service.ts"
 import { releaseReadiness } from "./release-readiness.ts"
 import { candidateRevision } from "./candidate-build.ts"
+import { createCustomAutomationService } from "./custom-automation-service.ts"
 import { createBlindCandidateService } from "./blind-candidate-service.ts"
 import { createPracticeService } from "./practice-service.ts"
 import { runConsistencyChecks } from "./consistency-service.ts"
 import { readTrace } from "./trace-service.ts"
 import { sqlSnapshot } from "./sql-snapshot-service.ts"
 
-export type Endpoint = "auth" | "accounts" | "transactions" | "transfers" | "logs" | "cards" | "payments" | "exchange" | "scenarios" | "qa" | "reset" | "team" | "mentor" | "events" | "practice" | "sql-snapshot" | "trace" | "qa-checks" | "candidate"
+export type Endpoint = "auth" | "accounts" | "transactions" | "transfers" | "logs" | "cards" | "payments" | "exchange" | "scenarios" | "qa" | "reset" | "team" | "mentor" | "events" | "practice" | "sql-snapshot" | "trace" | "qa-checks" | "candidate" | "automation"
 type ParsedRequest = IncomingMessage & { body?: unknown }
 const cookieName = "fintest_session"
 function sessionToken(req: IncomingMessage) {
@@ -86,6 +87,7 @@ export function makeHandler(
   const events = createEventService(db)
   const practice = createPracticeService(db)
   const candidate = createBlindCandidateService(db)
+  const automation = createCustomAutomationService(db)
   const faults =
     allowFaults &&
     process.env.VERCEL !== "1" &&
@@ -117,6 +119,7 @@ export function makeHandler(
                   "events",
                   "practice",
                   "candidate",
+                  "automation",
                 ].includes(endpoint)
               ? ["GET", "POST"]
               : ["GET"]
@@ -193,6 +196,30 @@ export function makeHandler(
           data: await sqlSnapshot(db, user.id),
           meta: { requestId },
         })
+      }
+      if (endpoint === "automation") {
+        const query = new URL(req.url ?? "/api/automation", "http://local")
+          .searchParams
+        if (method === "GET") {
+          if (query.size && (query.size !== 1 || !query.has("runId")))
+            throw new LabError(400, "INVALID_AUTOMATION_VIEW")
+          return send(200, {
+            data: query.has("runId")
+              ? await automation.get(user.id, query.get("runId") ?? "")
+              : await automation.overview(user.id),
+            meta: { requestId },
+          })
+        }
+        if (query.size) throw new LabError(400, "INVALID_AUTOMATION_VIEW")
+        const input = await body(req, 16384)
+        const result =
+          input.action === "start"
+            ? await automation.start(user.id, input, requestId)
+            : input.action === "step"
+              ? await automation.step(user.id, input, requestId)
+              : null
+        if (!result) throw new LabError(400, "INVALID_AUTOMATION_ACTION")
+        return send(result.status, { data: result.data, meta: { requestId } })
       }
       if (endpoint === "candidate") {
         const query = new URL(req.url ?? "/api/candidate", "http://local")

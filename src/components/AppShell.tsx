@@ -30,7 +30,7 @@ import { useState, type ReactNode } from "react"
 import { IconButton } from "./ui"
 import { WorkspaceSearch, WorkspaceNotifications } from "./WorkspaceToolbar"
 
-export type PageId = "overview" | "accounts" | "activity" | "transfer" | "cards" | "payments" | "exchange" | "qa-dashboard" | "requirements" | "test-cases" | "test-runs" | "bugs" | "releases" | "api" | "environments" | "reports" | "logs" | "agent-qa" | "team-admin" | "mentor" | "mentor-feedback" | "events" | "practice" | "sql-lab" | "settings" | "trace" | "candidate"
+export type PageId = "overview" | "accounts" | "activity" | "transfer" | "cards" | "payments" | "exchange" | "qa-dashboard" | "requirements" | "test-cases" | "test-runs" | "bugs" | "releases" | "api" | "environments" | "reports" | "logs" | "agent-qa" | "team-admin" | "mentor" | "mentor-feedback" | "events" | "practice" | "sql-lab" | "settings" | "trace" | "candidate" | "custom-automation"
 
 type NavItem = {
   id: PageId
@@ -60,6 +60,7 @@ const qaNav: NavItem[] = [
   { id: "api", label: "API playground", icon: Code2 },
   { id: "sql-lab", label: "SQL Lab", icon: ServerIcon },
   { id: "agent-qa", label: "Automation & agents", icon: ShieldCheck },
+  { id: "custom-automation", label: "Custom automation", icon: TestTube2 },
   { id: "logs", label: "Audit logs", icon: ServerIcon },
   { id: "trace", label: "Request trace", icon: Activity },
   { id: "events", label: "Async events", icon: Activity },

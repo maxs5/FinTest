@@ -30,6 +30,7 @@ import {
 import { WorkspaceSettings } from "./features/lab/WorkspaceSettings"
 import { TraceExplorer } from "./features/lab/TraceExplorer"
 import { SqlLab } from "./features/lab/SqlLab"
+import { CustomAutomation } from "./features/lab/CustomAutomation"
 import { BlindCandidateLab } from "./features/lab/BlindCandidateLab"
 import { PracticeLab } from "./features/lab/PracticeLab"
 import { EventLab } from "./features/lab/EventLab"
@@ -62,6 +63,7 @@ const pageIds: PageId[] = [
   "events",
   "practice",
   "candidate",
+  "custom-automation",
   "sql-lab",
   "settings",
   "trace",
@@ -223,6 +225,7 @@ export default function App() {
     events: <EventLab />,
     practice: <PracticeLab onNavigate={setPage} />,
     candidate: <BlindCandidateLab role={user.role} />,
+    "custom-automation": <CustomAutomation />,
     "sql-lab": <SqlLab />,
     settings: (
       <WorkspaceSettings user={user} onSignOut={() => void signOut()} />

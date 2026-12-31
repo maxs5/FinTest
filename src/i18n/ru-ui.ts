@@ -1,5 +1,49 @@
 // Presentation strings only; API values and user content remain unchanged.
 export const ruUi: Record<string, string> = {
+  "Custom automation": "Свои автотесты",
+  "Create your own checks, run real HTTP steps in an isolated fixture, and compare versions. The runner never changes your practice bank or reveals the answer key.":
+    "Создавайте свои проверки, запускайте реальные HTTP-шаги в изолированной среде и сравнивайте версии. Автотесты не изменяют ваш учебный банк и не раскрывают ответы.",
+  "Test scenario": "Сценарий автотеста",
+  "Scenario name": "Название сценария",
+  "Each run starts from a fresh synthetic fixture. Assertions use exact JSON types: write strings in quotes, numbers without quotes, true/false or null. UI assertions are skipped online and executed by the local Playwright runner.":
+    "Каждый прогон начинает с чистых учебных данных. Значения сверяются точно: строки в кавычках, числа без кавычек, true/false или null. UI-проверки выполняются локальным Playwright; на сайте они отмечены SKIPPED.",
+  Step: "Шаг",
+  "Remove step": "Удалить шаг",
+  "Operation template": "Шаблон операции",
+  "Choose operation": "Выберите операцию",
+  Assertions: "Проверки",
+  "Property path": "Путь к полю",
+  Operator: "Условие",
+  "Expected JSON value": "Ожидаемое значение JSON",
+  "Remove assertion": "Удалить проверку",
+  "Add assertion": "Добавить проверку",
+  "Add step": "Добавить шаг",
+  "Run scenario": "Запустить сценарий",
+  "Run on both versions": "Запустить на обеих версиях",
+  "Download plan": "Скачать сценарий",
+  "Import plan": "Импорт сценария",
+  "Plan JSON": "JSON сценария",
+  "Load plan": "Загрузить сценарий",
+  "Automation is running…": "Автотесты выполняются…",
+  "Version comparison": "Сравнение версий",
+  "Open report": "Открыть отчёт",
+  "Automation report": "Отчёт автотестов",
+  "Resume run": "Продолжить прогон",
+  "Reuse plan": "Повторить сценарий",
+  "Download report": "Скачать отчёт",
+  "Run history": "История прогонов",
+  "Runs remaining:": "Осталось прогонов:",
+  "For full real-browser checks, download the plan and run the local Playwright command in the project.":
+    "Для проверок в настоящем браузере скачайте сценарий и запустите команду Playwright локально в проекте.",
+  INVALID_AUTOMATION_PLAN: "Некорректный сценарий автоматизации",
+  AUTOMATION_BUILD_CHANGED:
+    "Сборка изменилась после запуска. Создайте новый прогон.",
+  AUTOMATION_RUN_LIMIT: "Лимит прогонов исчерпан.",
+  AUTOMATION_STEP_ORDER:
+    "Шаг уже выполнен или выбрана неправильная последовательность. Обновите отчёт.",
+  AUTOMATION_TRANSPORT_MISMATCH:
+    "Не удалось подтвердить HTTP-ответ. Откройте историю и продолжите прогон.",
+
   "Candidate revision": "Версия релиз-кандидата",
   "Both revisions run on this stand but have separate data and evidence. Your request stays in the editor when switching versions. No fix list is disclosed.":
     "Обе версии запущены на этом стенде, но данные и доказательства разделены. При переключении версий запрос остаётся в редакторе. Список исправлений не раскрывается.",
