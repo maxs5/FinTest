@@ -776,3 +776,34 @@ Object.assign(ruUi, {
   "Events have a correlated source audit; processed events have an owned notification.":
     "События связаны с исходным аудитом, а обработанные — с уведомлением владельца.",
 })
+
+Object.assign(ruUi, {
+  "Regression suites": "Регрессионные наборы",
+  "Hide suites": "Скрыть наборы",
+  "Open suites": "Открыть наборы",
+  "Save up to five completed scenarios as a reusable suite. Every replay starts independent fixtures on the selected revision. Results are stored even if the browser closes.":
+    "Сохрани до пяти завершённых сценариев в набор. Каждый запуск использует независимые тестовые данные выбранной версии. Результаты сохраняются даже после закрытия браузера.",
+  "Suite name": "Название набора",
+  "Save suite": "Сохранить набор",
+  "Suites remaining:": "Осталось наборов:",
+  "Suite revision": "Версия для набора",
+  "If start was interrupted, retry the same suite to recover the original batch without consuming new runs.":
+    "Если запуск прервался, повтори запуск того же набора, чтобы восстановить исходный прогон без расхода лимита.",
+  "Run suite": "Запустить набор",
+  "Suite report": "Отчёт набора",
+  "Run ID:": "ID прогона:",
+  "Batch ID:": "ID набора прогонов:",
+  "Download suite report": "Скачать отчёт набора",
+  "Resume suite": "Продолжить набор",
+  "Suite history": "История запусков наборов",
+  "Open suite report": "Открыть отчёт набора",
+  INVALID_SUITE_ID: "Некорректный идентификатор набора",
+  INVALID_SUITE_INPUT: "Некорректные параметры набора",
+  DUPLICATE_SUITE_SOURCE: "Повторяющийся сценарий",
+  SUITE_LIMIT: "Лимит сохранённых наборов исчерпан",
+  SUITE_SOURCE_INCOMPLETE: "Исходный сценарий ещё не завершён",
+  SUITE_EXECUTION_CONFLICT:
+    "Ключ запуска уже использован для другого набора или версии",
+  SUITE_NOT_FOUND: "Набор не найден",
+  SUITE_BATCH_NOT_FOUND: "Прогон набора не найден",
+})

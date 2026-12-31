@@ -15,14 +15,20 @@ import {
 import {
   operators,
   parseAutomationPlan,
-  type AssertionResult,
   type AutomationPlan,
   type Operator,
-  type summarizeAutomation,
 } from "../../../shared/custom-automation"
 import { api } from "./client"
 import { TraceLink } from "./TraceLink"
 import { AutomationAttach } from "./AutomationAttach"
+import { RegressionSuites } from "./RegressionSuites"
+import {
+  automationDetail,
+  downloadAutomationJSON,
+  executeAutomation,
+  type Run,
+  type History,
+} from "./automation-client"
 
 type AssertionDraft = {
   path: string
@@ -37,36 +43,6 @@ type Draft = {
   name: string
   revision: CandidateRevision
   steps: StepDraft[]
-}
-type Summary = ReturnType<typeof summarizeAutomation>
-type StepResult = {
-  requestId: string
-  index: number
-  status: number
-  transport?: "HTTP" | "MCP"
-  data: unknown
-  assertions: AssertionResult[]
-}
-type Run = {
-  id: string
-  originTransport?: "HTTP" | "MCP"
-  plan: AutomationPlan
-  build: {
-    environment: string
-    commit: string | null
-  }
-  steps: StepResult[]
-  summary: Summary
-}
-type History = {
-  remaining: number
-  runs: {
-    id: string
-    name: string
-    revision: CandidateRevision
-    createdAt: string
-    summary: Summary
-  }[]
 }
 const pretty = (v: unknown) => JSON.stringify(v, null, 2)
 const initialStep = (): StepDraft => ({
@@ -103,16 +79,6 @@ function toPlan(draft: Draft) {
     })),
   })
 }
-function download(value: unknown, name: string) {
-  const url = URL.createObjectURL(
-    new Blob([pretty(value)], { type: "application/json" }),
-  )
-  const anchor = document.createElement("a")
-  anchor.href = url
-  anchor.download = name
-  anchor.click()
-  setTimeout(() => URL.revokeObjectURL(url), 1000)
-}
 function tone(value: string) {
   return value === "PASSED"
     ? "success"
@@ -140,7 +106,7 @@ export function CustomAutomation() {
     setHistory(await api<History>("/api/automation"))
   }
   async function detail(id: string) {
-    return api<Run>("/api/automation?runId=" + encodeURIComponent(id))
+    return automationDetail(id)
   }
   useEffect(() => {
     void api<History>("/api/automation")
@@ -167,37 +133,7 @@ export function CustomAutomation() {
   }
   async function execute(current: Run): Promise<Run> {
     setRun(current)
-    for (
-      let index = current.summary.completedSteps;
-      index < current.plan.steps.length;
-      index++
-    ) {
-      const res = await fetch("/api/automation", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        credentials: "same-origin",
-        body: JSON.stringify({ action: "step", runId: current.id, index }),
-      })
-      const body = await res.json()
-      const step = body.data?.step
-      if (
-        !step ||
-        body.data.runId !== current.id ||
-        step.index !== index ||
-        step.status !== res.status ||
-        step.requestId !== res.headers.get("x-request-id")
-      )
-        throw Error(body.error ?? "AUTOMATION_TRANSPORT_MISMATCH")
-      current = {
-        ...current,
-        steps: [...current.steps, step],
-        summary: body.data.summary,
-      }
-      setRun(current)
-    }
-    const saved = await detail(current.id)
-    setRun(saved)
-    return saved
+    return executeAutomation(current, setRun)
   }
   async function start(both = false) {
     setError("")
@@ -280,6 +216,13 @@ export function CustomAutomation() {
           {tr(error)}
         </p>
       )}
+      <RegressionSuites
+        history={history}
+        busy={busy}
+        setBusy={setBusy}
+        refreshHistory={refresh}
+        openReport={openRun}
+      />
       <Card className="p-4 space-y-3">
         <h2 className="font-semibold">{tr("Test scenario")}</h2>
         <label className="block text-sm">
@@ -506,7 +449,10 @@ export function CustomAutomation() {
             disabled={busy}
             onClick={() => {
               try {
-                download(toPlan(draft), "fintest-automation-plan.json")
+                downloadAutomationJSON(
+                  toPlan(draft),
+                  "fintest-automation-plan.json",
+                )
               } catch (e) {
                 setError(
                   e instanceof SyntaxError
@@ -593,7 +539,8 @@ export function CustomAutomation() {
             <Badge>Skipped {run.summary.skipped}</Badge>
           </div>
           <p className="text-xs break-all">
-            {tr("Request ID:")} {run.id} <TraceLink requestId={run.id} />
+            {tr(run.suiteBatchId ? "Run ID:" : "Request ID:")} {run.id}{" "}
+            <TraceLink requestId={run.id} />
           </p>
           <p className="text-xs break-all">
             {tr("Actual environment:")} {run.build.environment} ·{" "}
@@ -647,7 +594,9 @@ export function CustomAutomation() {
             </Button>
             <Button
               variant="secondary"
-              onClick={() => download(run, "fintest-automation-report.json")}
+              onClick={() =>
+                downloadAutomationJSON(run, "fintest-automation-report.json")
+              }
             >
               {tr("Download report")}
             </Button>

@@ -237,6 +237,24 @@ test("AGENT-06: custom MCP plan, server evidence, linked bug and evidence-gated 
   assert.deepEqual((await rest("/api/accounts",{cookie:ownerCookie})).data.accounts,initialAccounts)
 })
 
+test("AGENT-06B: remote agent saves a regression suite and completes the actual isolated batch",async()=>{
+  const plan={schemaVersion:1,name:"Regression control",revision:"candidate-v1",steps:[{input:{operation:"transfer",amount:"12.34",idempotencyKey:"suite-control"},assertions:[{path:"status",operator:"eq",expected:201}]}]}
+  const source=(await call("qa_automation_start",{plan})).data
+  await call("qa_automation_step",{runId:source.id,index:0})
+  const suite=(await call("qa_suite_create",{name:"Agent suite",sourceRunIds:[source.id]})).data
+  const args={suiteId:suite.id,revision:"candidate-v2",executionKey:source.id}
+  const batch=(await call("qa_suite_start",args)).data
+  assert.equal(batch.summary.pending,1)
+  assert.equal((await call("qa_suite_start",args)).data.replayed,true)
+  assert.ok((await call("qa_suite_list")).data.suites.some(s=>s.id===suite.id))
+  const step=await call("qa_automation_step",{runId:batch.runIds[0],index:0})
+  assert.equal(step.transport,"MCP")
+  const done=(await call("qa_suite_read",{batchId:batch.id})).data
+  assert.equal(done.summary.status,"PASSED")
+  assert.deepEqual((await rest("/api/automation?batchId="+batch.id,{cookie:ownerCookie})).data,done)
+  await rest("/api/automation?batchId="+batch.id,{cookie:otherCookie,expected:404})
+})
+
 test("AGENT-07: learner revokes external access in UI REST API and SDK can no longer read", async () => {
   const revoked = await rest("/api/qa", { cookie: ownerCookie, body: { action: "agent.revoke_all" } })
   assert.ok(revoked.data.revoked > 0)

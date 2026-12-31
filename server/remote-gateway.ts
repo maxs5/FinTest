@@ -13,6 +13,7 @@ import { z } from "zod"
 import { createOAuthProvider } from "./oauth-provider.ts"
 import { createQaService } from "./qa-service.ts"
 import { releaseReadiness, releaseEnvironments } from "./release-readiness.ts"
+import { createRegressionSuiteService } from "./regression-suite-service.ts"
 import { createCustomAutomationService } from "./custom-automation-service.ts"
 import { automationPlanMcpSchema } from "../shared/custom-automation-mcp.ts"
 import {
@@ -51,6 +52,7 @@ function makeRemoteServer(db: Database, user: string, scopes: string[]) {
   const service = createQaService(db),
     practice = createPracticeService(db),
     automation = createCustomAutomationService(db),
+    suites = createRegressionSuiteService(db),
     server = new McpServer({ name: "fintest-qa-remote", version: "0.4.0" })
   const result = (data: Record<string, unknown>) => ({
     content: [{ type: "text" as const, text: JSON.stringify(data, null, 2) }],
@@ -259,6 +261,43 @@ function makeRemoteServer(db: Database, user: string, scopes: string[]) {
         requestId,
       }
     },
+    true,
+  )
+  tool(
+    "qa_suite_list",
+    "List own regression suites and durable batch references.",
+    {},
+    async () => ({ data: await suites.list(user) }),
+  )
+  tool(
+    "qa_suite_read",
+    "Read own batch progress and actual constituent reports.",
+    { batchId: id },
+    async (a) => ({ data: await suites.batch(user, a.batchId) }),
+  )
+  tool(
+    "qa_suite_create",
+    "Save one to five completed owned plans as an immutable regression suite.",
+    {
+      name: z.string().min(1).max(80),
+      sourceRunIds: z.array(id).min(1).max(5),
+    },
+    async (a) => ({
+      data: await suites.create(
+        user,
+        { action: "suite.create", ...a },
+        randomUUID(),
+      ),
+    }),
+    true,
+  )
+  tool(
+    "qa_suite_start",
+    "Atomically reserve fresh isolated runs for a saved suite. Replay the same executionKey to recover the batch; execute each run with qa_automation_step.",
+    { suiteId: id, revision: z.enum(candidateRevisions), executionKey: id },
+    async (a) => ({
+      data: await suites.start(user, { action: "suite.start", ...a }, "MCP"),
+    }),
     true,
   )
   tool(

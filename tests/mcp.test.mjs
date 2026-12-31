@@ -134,6 +134,14 @@ test("MCP-06: local agent executes custom plan through actual HTTP and imports s
  assert.equal(imported.resultStatus,"PASSED")
  const workspace=(await call("qa_workspace")).data
  assert.equal(workspace.results.find(r=>r.id===imported.resultId).request_id,started.id)
+ const suite=(await call("qa_suite_create",{name:"Local regression",sourceRunIds:[started.id]})).data
+ const batch=(await call("qa_suite_start",{suiteId:suite.id,revision:"candidate-v2",executionKey:started.id})).data
+ assert.equal(batch.summary.pending,1)
+ assert.ok((await call("qa_suite_list")).data.suites.some(s=>s.id===suite.id))
+ for (const index of [0,1]) await call("qa_automation_step",{runId:batch.runIds[0],index})
+ const done=(await call("qa_suite_read",{batchId:batch.id})).data
+ assert.equal(done.summary.status,"PASSED")
+ assert.ok(done.runs[0].steps.every(s=>s.transport==="HTTP"))
  await call("qa_sign_in",{action:"login",email:"mcp-other@example.test",password})
  assert.equal((await client.callTool({name:"qa_automation_read",arguments:{runId:started.id}})).isError,true)
 })

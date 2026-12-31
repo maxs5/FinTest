@@ -15,6 +15,7 @@ import { createBankResetService } from "./bank-reset-service.ts"
 import { createQaService } from "./qa-service.ts"
 import { releaseReadiness } from "./release-readiness.ts"
 import { candidateRevision } from "./candidate-build.ts"
+import { createRegressionSuiteService } from "./regression-suite-service.ts"
 import { createCustomAutomationService } from "./custom-automation-service.ts"
 import { createBlindCandidateService } from "./blind-candidate-service.ts"
 import { createPracticeService } from "./practice-service.ts"
@@ -88,6 +89,7 @@ export function makeHandler(
   const practice = createPracticeService(db)
   const candidate = createBlindCandidateService(db)
   const automation = createCustomAutomationService(db)
+  const suites = createRegressionSuiteService(db)
   const faults =
     allowFaults &&
     process.env.VERCEL !== "1" &&
@@ -201,12 +203,24 @@ export function makeHandler(
         const query = new URL(req.url ?? "/api/automation", "http://local")
           .searchParams
         if (method === "GET") {
-          if (query.size && (query.size !== 1 || !query.has("runId")))
+          if (
+            query.size &&
+            (query.size !== 1 ||
+              !(
+                query.has("runId") ||
+                query.has("batchId") ||
+                query.get("view") === "suites"
+              ))
+          )
             throw new LabError(400, "INVALID_AUTOMATION_VIEW")
           return send(200, {
             data: query.has("runId")
               ? await automation.get(user.id, query.get("runId") ?? "")
-              : await automation.overview(user.id),
+              : query.has("batchId")
+                ? await suites.batch(user.id, query.get("batchId"))
+                : query.get("view") === "suites"
+                  ? await suites.list(user.id)
+                  : await automation.overview(user.id),
             meta: { requestId },
           })
         }
@@ -217,7 +231,14 @@ export function makeHandler(
             ? await automation.start(user.id, input, requestId)
             : input.action === "step"
               ? await automation.step(user.id, input, requestId)
-              : null
+              : input.action === "suite.create"
+                ? {
+                    status: 201,
+                    data: await suites.create(user.id, input, requestId),
+                  }
+                : input.action === "suite.start"
+                  ? { status: 200, data: await suites.start(user.id, input) }
+                  : null
         if (!result) throw new LabError(400, "INVALID_AUTOMATION_ACTION")
         return send(result.status, { data: result.data, meta: { requestId } })
       }

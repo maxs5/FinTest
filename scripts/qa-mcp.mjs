@@ -71,6 +71,10 @@ tool("qa_automation_step","Execute next step via real local HTTP, record actual 
   if(!r.payload.data?.step||r.payload.data.step.status!==r.status)throw new Error("No observed step evidence")
   return {httpStatus:r.status,...r.payload}
 })
+tool("qa_suite_list","List owned regression suites and batches.",{},async()=>(await call("/api/automation?view=suites")).payload,true)
+tool("qa_suite_read","Read owned batch and its actual run reports.",{batchId:id},async a=>(await call("/api/automation?batchId="+encodeURIComponent(a.batchId))).payload,true)
+tool("qa_suite_create","Save one to five completed own scenarios.",{name:z.string().min(1).max(80),sourceRunIds:z.array(id).min(1).max(5)},async a=>(await call("/api/automation",{action:"suite.create",...a})).payload)
+tool("qa_suite_start","Reserve new isolated runs, retry same executionKey to recover; execute each run with qa_automation_step.",{suiteId:id,revision:z.enum(candidateRevisions),executionKey:id},async a=>(await call("/api/automation",{action:"suite.start",...a})).payload)
 tool("qa_automation_import","Link completed own server-recorded report to case/release; status derived from evidence.",{runId:id,caseId:id,releaseId:id.optional()},a=>write("automation.import",a))
 tool("qa_release_readiness","Read-only coverage and risk review for an explicit release, declared environment and owned requirement IDs. Not deployment approval.",{releaseId:id,environment:z.enum(["LOCAL","QA","STAGE"]),requirementIds:z.array(id).min(1).max(60)},async a=>{
   const query=new URLSearchParams({report:"release-readiness",releaseId:a.releaseId,environment:a.environment});for(const id of a.requirementIds)query.append("requirementId",id)
