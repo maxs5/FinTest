@@ -1,3 +1,4 @@
+import { ConsistencyChecks } from "./ConsistencyChecks"
 import { useTranslation } from "../../i18n/Language"
 import { useEffect, useRef, useState, type FormEvent } from "react"
 import {
@@ -503,6 +504,7 @@ export function AgentQA() {
           "Run repeatable HTTP and database checks with an agent in a local checkout. This page does not execute arbitrary code or contact a paid AI provider.",
         )}
       />
+      <ConsistencyChecks />
       <div className="grid md:grid-cols-2 gap-4">
         <Card className="p-5">
           <h2 className="font-semibold">{tr("Discover capabilities")}</h2>

@@ -15,7 +15,7 @@ before(async () => {
   await pg.waitReady
   for (const name of migrationNames) await pg.exec(await readFile(new URL("../database/migrations/"+name+".sql", import.meta.url),"utf8"))
   const db = {query:(sql,params)=>pg.query(sql,params),transaction:(fn)=>pg.transaction(tx=>fn(tx))}
-  for (const name of ["auth","accounts","transactions","transfers","logs","cards","payments","exchange","scenarios","qa","reset","team","mentor","events","practice","sql-snapshot","trace"]) endpoints.set("/api/"+name,makeHandler(name,db,false,true))
+  for (const name of ["auth","accounts","transactions","transfers","logs","cards","payments","exchange","scenarios","qa","reset","team","mentor","events","practice","sql-snapshot","trace","qa-checks"]) endpoints.set("/api/"+name,makeHandler(name,db,false,true))
   server = createServer((req,res)=>{
     const handler=endpoints.get(new URL(req.url,"http://localhost").pathname)
     if(!handler){res.statusCode=404;return res.end()}
@@ -668,4 +668,39 @@ test("TRACE-03: isolated candidate group and linked failed result distinguish re
  await qa("result.record",{runId:run.id,caseId:tc.id,status:"FAILED",evidence:"Declared only",requestId:traceSource},o)
  const declared=await trace(o,traceSource)
  assert.equal(declared.evidenceStatus,"DECLARED_ONLY");assert.equal(declared.qa.length,1);assert.equal(declared.audits.length,0);assert.equal(declared.ledger.length,0);assert.equal(declared.events.length,0)
+})
+
+test("CHECKS-01: real scoped ledger, FX, payment and event checks, empty categories skip",async()=>{
+ const u=await signup("consistency-owner"),other=await signup("consistency-other"),p=u.cookie
+ const get=async cookie=>(await request("/api/qa-checks",{cookie})).body.data
+ const empty=await get(p)
+ assert.equal(empty.status,"PASSED_WITH_SKIPS")
+ assert.equal(empty.checks.find(c=>c.id==="ACCOUNT-LEDGER").observed,2)
+ assert.equal(empty.checks.filter(c=>c.status==="SKIPPED").length,4)
+ const a=(await request("/api/accounts",{cookie:p})).body.data
+ const t=await post("/api/transfers",p,{sourceAccountId:a.accounts[0].id,destinationAccountId:a.recipients[0].id,amount:"25.00",idempotencyKey:"checks-t"})
+ assert.equal(t.status,201)
+ const card=await post("/api/cards",p,{action:"create",accountId:a.accounts[0].id,limit:"100.00"})
+ assert.equal(card.status,201)
+ assert.equal((await post("/api/payments",p,{cardId:card.body.data.id,merchant:"Checks",amount:"15.00",idempotencyKey:"checks-p"})).status,201)
+ assert.equal((await post("/api/exchange",p,{sourceAccountId:a.accounts[0].id,amount:"50.00",idempotencyKey:"checks-fx"})).status,201)
+ const e=(await events(p)).events.find(x=>x.operation_id===t.body.data.id)
+ assert.equal((await eventAction(p,e.id,"PROCESS","SUCCESS","checks-worker")).status,200)
+ const before=(await request("/api/accounts",{cookie:p})).body.data
+ const result=await get(p)
+ assert.equal(result.status,"PASSED",JSON.stringify(result))
+ assert.ok(result.checks.every(c=>c.status==="PASSED"&&c.observed>0&&c.issueCount===0))
+ assert.deepEqual((await request("/api/accounts",{cookie:p})).body.data,before)
+ // Deliberate corruption in the disposable database, never in hosted QA.
+ await pg.query("UPDATE accounts SET balance=balance+1 WHERE id=$1",[a.accounts[0].id])
+ const fail=await get(p)
+ assert.equal(fail.status,"FAILED")
+ assert.deepEqual(fail.checks.find(c=>c.id==="ACCOUNT-LEDGER").issueIds,[a.accounts[0].id])
+ assert.equal((await get(other.cookie)).status,"PASSED_WITH_SKIPS")
+ assert.ok(!JSON.stringify(await get(other.cookie)).includes(a.accounts[0].id))
+ await pg.query("UPDATE accounts SET balance=balance-1 WHERE id=$1",[a.accounts[0].id])
+ assert.equal((await get(p)).status,"PASSED")
+ assert.equal((await request("/api/qa-checks")).status,401)
+ assert.equal((await request("/api/qa-checks?userId=x",{cookie:p})).status,400)
+ assert.equal((await post("/api/qa-checks",p,{})).status,405)
 })

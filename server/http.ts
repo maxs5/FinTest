@@ -14,10 +14,11 @@ import { createTeamMentorService } from "./team-mentor-service.ts"
 import { createBankResetService } from "./bank-reset-service.ts"
 import { createQaService } from "./qa-service.ts"
 import { createPracticeService } from "./practice-service.ts"
+import { runConsistencyChecks } from "./consistency-service.ts"
 import { readTrace } from "./trace-service.ts"
 import { sqlSnapshot } from "./sql-snapshot-service.ts"
 
-export type Endpoint = "auth" | "accounts" | "transactions" | "transfers" | "logs" | "cards" | "payments" | "exchange" | "scenarios" | "qa" | "reset" | "team" | "mentor" | "events" | "practice" | "sql-snapshot" | "trace"
+export type Endpoint = "auth" | "accounts" | "transactions" | "transfers" | "logs" | "cards" | "payments" | "exchange" | "scenarios" | "qa" | "reset" | "team" | "mentor" | "events" | "practice" | "sql-snapshot" | "trace" | "qa-checks"
 type ParsedRequest = IncomingMessage & { body?: unknown }
 const cookieName = "fintest_session"
 function sessionToken(req: IncomingMessage) {
@@ -157,6 +158,16 @@ export function makeHandler(
         })
       }
       const user = await service.session(token)
+      if (endpoint === "qa-checks") {
+        if (
+          new URL(req.url ?? "/api/qa-checks", "http://local").searchParams.size
+        )
+          throw new LabError(400, "CHECK_PARAMETERS_NOT_ALLOWED")
+        return send(200, {
+          data: await runConsistencyChecks(db, user.id),
+          meta: { requestId },
+        })
+      }
       if (endpoint === "trace") {
         const query = new URL(req.url ?? "/api/trace", "http://local")
           .searchParams

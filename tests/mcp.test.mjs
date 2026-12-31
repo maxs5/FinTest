@@ -76,3 +76,29 @@ test("MCP-03: agent reads actual scoped trace and cannot read another learner's 
  const foreign=(await call("qa_read_trace",{requestId:id})).data
  assert.equal(foreign.evidenceStatus,"NOT_FOUND");assert.equal(foreign.ledger.length,0)
 })
+
+test("MCP-04: practice agent executes actual candidate requests and submits traceable defect",async()=>{
+ await call("qa_sign_in",{action:"register",email:"mcp-practice@example.test",password,name:"Practice agent"})
+ const list=(await call("qa_list_practice")).data
+ assert.ok(list.tasks.some(t=>t.key==="INC-101"))
+ assert.equal((await call("qa_run_consistency")).data.status,"PASSED_WITH_SKIPS")
+ await call("qa_start_ticket",{taskKey:"INC-101"})
+ const input={taskKey:"INC-101",amount:"10.00",idempotencyKey:"candidate-agent"}
+ const first=await call("qa_candidate_request",input)
+ const second=await call("qa_candidate_request",input)
+ assert.equal(first.httpStatus,201);assert.equal(second.httpStatus,200)
+ assert.notDeepEqual(first.data,second.data)
+ const conflict=await call("qa_candidate_request",{...input,amount:"11.00"})
+ assert.equal(conflict.httpStatus,409)
+ const evidence=(await call("qa_read_trace",{requestId:second.meta.requestId})).data
+ assert.equal(evidence.practice.length,3)
+ const req=(await call("qa_create_requirement",{title:"Candidate retry",specification:"Identical retry must not debit"})).data
+ const tc=(await call("qa_create_case",{requirementId:req.id,title:"Retry payment",steps:"Send same amount and key twice",expected:"Second request does not debit",priority:"HIGH"})).data
+ const run=(await call("qa_create_run",{title:"Candidate run",environment:"LOCAL"})).data
+ const result=(await call("qa_record_result",{runId:run.id,caseId:tc.id,status:"FAILED",evidence:JSON.stringify({first:first.data,second:second.data}),requestId:second.meta.requestId})).data
+ const bug=(await call("qa_create_bug",{resultId:result.id,title:"Retry debits again",steps:"Send identical request twice",expected:"No additional debit",actual:"Candidate balance changed on retry",severity:"HIGH"})).data
+ const submitted=await call("qa_submit_ticket",{taskKey:"INC-101",resultId:result.id,bugId:bug.id})
+ assert.equal(submitted.data.status,"SUBMITTED")
+ const progress=(await call("qa_list_practice")).data.progress.find(x=>x.task_key==="INC-101")
+ assert.equal(progress.bug_id,bug.id)
+})

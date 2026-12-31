@@ -59,3 +59,6 @@ GitHub Actions запускает quality build, исполняемый регр
 
 ## Stage 3 update
 The SQL workspace and local MCP stdio are implemented. Use `pnpm lab:workspace` to retain learner items, and `pnpm qa:mcp` from a compatible MCP client. Tool discovery, actual scoped API writes, regression and import are integration-tested; see [qa-mcp.md](qa-mcp.md). Remote OAuth/MCP code is implemented locally but live remote client connection and external LLM orchestration remain unverified.
+
+### Проверки текущих данных
+В Automation & agents кнопка запускает GET /api/qa-checks, пять SQL assertions в read-only транзакции: баланс/ledger, перевод, платёж, FX, outbox. Проверяются максимум 100 последних операций каждой категории (усечение раскрыто); пустые категории SKIPPED, нарушения с ID собственной операции. JSON можно скачать, это не полный regression и не автоматическая оценка ученика. Локальные агенты получают тот же отчёт через qa_run_consistency и могут выполнять учебные задачи через qa_list_practice, qa_start_ticket, qa_candidate_request, qa_read_trace, qa_submit_ticket.

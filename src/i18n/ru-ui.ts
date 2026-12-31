@@ -538,3 +538,32 @@ Object.assign(ruUi, {
   "Linked QA records": "Связанные QA-записи",
   "No matching records.": "Нет соответствующих записей.",
 })
+
+Object.assign(ruUi, {
+  "Bank consistency checks": "Проверки согласованности данных банка",
+  "Run read-only SQL assertions against your own current bank data. No transactions are created. Missing operations are skipped; this is not a full regression.":
+    "Проверка SQL-условий на ваших текущих банковских данных без изменений. Если операций нет, проверка пропускается. Это не полный регресс.",
+  "Checking bank data…": "Проверяем данные банка…",
+  "Run consistency checks": "Запустить проверки согласованности",
+  PASSED_WITH_SKIPS: "Пройдено с пропусками",
+  NO_DATA: "Нет данных",
+  checks: "проверок",
+  "Maximum rows per check:": "Максимум строк на проверку:",
+  "Records checked:": "Проверено записей:",
+  "Issues:": "Нарушений:",
+  "Partial sample: more records exist.":
+    "Частичная выборка: есть дополнительные записи.",
+})
+
+Object.assign(ruUi, {
+  "Balance and available balance equal the sum of completed credits minus debits.":
+    "Баланс и доступный остаток равны сумме завершённых зачислений за вычетом списаний.",
+  "Each completed transfer has exactly one matching debit and credit.":
+    "У каждого завершённого перевода ровно одно списание и одно зачисление с нужной суммой.",
+  "Each completed payment has one exact debit.":
+    "Для каждого завершённого платежа есть ровно одно соответствующее списание.",
+  "Fixed exchange rate, fee, received amount and both ledger entries agree.":
+    "Фиксированный курс, комиссия, полученная сумма и обе проводки согласованы.",
+  "Events have a correlated source audit; processed events have an owned notification.":
+    "События связаны с исходным аудитом, а обработанные — с уведомлением владельца.",
+})

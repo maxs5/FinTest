@@ -26,13 +26,13 @@ async function assertLab(){
   const health=await r.json()
   if(!r.ok||!["local-disposable","local-workspace"].includes(health.environment))throw new Error("Refusing target: start pnpm lab:workspace or pnpm lab:local first")
 }
-async function call(path,body,auth=true){
+async function call(path,body,auth=true,acceptCandidateError=false){
   await assertLab()
   if(auth&&!cookie)throw new Error("Use qa_sign_in first with synthetic .test credentials")
   const r=await fetch(base+path,{method:body===undefined?"GET":"POST",redirect:"error",signal:AbortSignal.timeout(20000),headers:{...(body===undefined?{}:{"Content-Type":"application/json"}),...(auth&&cookie?{Cookie:cookie}:{})},...(body===undefined?{}:{body:JSON.stringify(body)})})
   const payload=await r.json()
-  if(!r.ok)throw new Error(r.status+" "+(payload.error??"REQUEST_FAILED")+" · "+(payload.meta?.requestId??""))
-  return {payload,session:r.headers.get("set-cookie")?.split(";")[0]}
+  if(!r.ok&&!(acceptCandidateError&&[400,409].includes(r.status)&&payload.data))throw new Error(r.status+" "+(payload.error??"REQUEST_FAILED")+" · "+(payload.meta?.requestId??""))
+  return {payload,status:r.status,session:r.headers.get("set-cookie")?.split(";")[0]}
 }
 const write=async(action,args)=>(await call("/api/qa",{action,...args})).payload
 tool("qa_capabilities","List safe local FinTest capabilities and supported automated suites",{},async()=>({workspaceTarget:"local-only",environment:"local-disposable",base,authentication:"synthetic .test learner",suites:["regression","browser"],guardrails:["No production","No arbitrary URL, shell, SQL or secrets","Imported reports labelled as supplied evidence","Human reviews merge and deploy"]}),true)
@@ -50,6 +50,15 @@ tool("qa_sign_in","Register or log into an existing synthetic learner workspace.
   }finally{authenticating=false}
 })
 tool("qa_read_trace","Read real scoped request evidence by request ID, resolving worker to source. No inferred statuses.",{requestId:id},async a=>(await call("/api/trace?requestId="+encodeURIComponent(a.requestId))).payload,true)
+const taskKey=z.string().regex(/^[A-Z]+-[0-9]{3}$/)
+tool("qa_run_consistency","Run read-only real SQL assertions on your own current bank, no synthetic operations.",{},async()=>(await call("/api/qa-checks")).payload,true)
+tool("qa_list_practice","Read actual QA practice tasks, owned progress, calls and evidence.",{},async()=>(await call("/api/practice")).payload,true)
+tool("qa_start_ticket","Start a practice task for the signed-in learner.",{taskKey},async a=>(await call("/api/practice",{action:"start",...a})).payload)
+tool("qa_candidate_request","Execute one isolated candidate request. Returns actual 201/200/400/409 response, ID and evidence.",{taskKey,amount:z.string().min(1).max(32),idempotencyKey:z.string().regex(/^[A-Za-z0-9_-]{1,100}$/)},async a=>{
+  const r=await call("/api/practice",{action:"sandbox.run",...a},true,true)
+  return {httpStatus:r.status,...r.payload}
+})
+tool("qa_submit_ticket","Submit real linked manual result and optional bug. Submission is not an automatic pass.",{taskKey,resultId:id,bugId:id.optional()},async a=>(await call("/api/practice",{action:"submit",...a})).payload)
 tool("qa_workspace","Read requirements, cases, runs, results, bugs and releases for the signed-in learner",{},async()=>(await call("/api/qa")).payload,true)
 tool("qa_create_requirement","Create a draft requirement",{title:short,specification:long},a=>write("requirement.create",a))
 tool("qa_set_requirement_status","Set requirement status",{id,status:z.enum(["DRAFT","READY"])},a=>write("requirement.status",a))
