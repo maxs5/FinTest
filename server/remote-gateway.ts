@@ -378,7 +378,7 @@ export function createRemoteGateway(
     "/mcp",
     requireBearerAuth({
       verifier: provider,
-      requiredScopes: ["qa:read"],
+      // Discover both available scopes; the learner explicitly chooses read-only or write at consent.
       resourceMetadataUrl: getOAuthProtectedResourceMetadataUrl(resourceUrl),
       expectedResource: resourceUrl,
     }),
@@ -387,6 +387,14 @@ export function createRemoteGateway(
     "/mcp",
     express.json({ limit: "64kb" }),
     async (req: Request, res: Response) => {
+      if (!req.auth?.scopes.includes("qa:read")) {
+        res.setHeader(
+          "WWW-Authenticate",
+          `Bearer error="insufficient_scope", scope="qa:read", resource_metadata="${getOAuthProtectedResourceMetadataUrl(resourceUrl)}"`,
+        )
+        res.status(403).json({ error: "insufficient_scope" })
+        return
+      }
       const user = req.auth?.extra?.userId
       if (typeof user !== "string") {
         res.status(401).json({ error: "UNAUTHENTICATED" })

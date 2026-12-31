@@ -38,6 +38,14 @@ jobs:
         run: pnpm test:mcp
       - name: Remote MCP OAuth and isolated QA guard
         run: pnpm test:remote
+      - name: External agent lifecycle acceptance
+        run: pnpm --silent qa:acceptance > qa-agent-acceptance.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: qa-agent-acceptance
+          path: qa-agent-acceptance.json
+          if-no-files-found: ignore
       - name: Install browser
         run: pnpm exec playwright install --with-deps chromium
       - name: Browser E2E

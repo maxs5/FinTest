@@ -694,6 +694,28 @@ export function AgentQA() {
         </p>
       </Card>
       <Card className="p-5">
+        <h2 className="font-semibold">{tr("External agent acceptance")}</h2>
+        <p className="mt-2 text-sm">
+          {tr(
+            "Practice a complete QA cycle: consent, test design, actual regression, linked evidence, candidate defect and access revocation.",
+          )}
+        </p>
+        <code className="mt-3 block text-sm">pnpm --silent qa:acceptance</code>
+        <p className="mt-2 text-sm text-muted">
+          {tr(
+            "Runs on a disposable local database with the official MCP SDK; no AI model or paid API is invoked. A passing control test does not fix the deliberately broken candidate.",
+          )}
+        </p>
+        <a
+          className="mt-2 block text-sm underline"
+          href="https://github.com/maxs5/FinTest/blob/feat/fin-test-agent-acceptance/docs/agent-acceptance.md"
+          target="_blank"
+          rel="noreferrer"
+        >
+          {tr("External agent exercise and connection guide")}
+        </a>
+      </Card>
+      <Card className="p-5">
         <h2 className="font-semibold">{tr("Agent workflow")}</h2>
         <ol className="mt-3 list-decimal pl-5 space-y-2 text-sm">
           <li>{tr("Read the OpenAPI contract and requirements.")}</li>

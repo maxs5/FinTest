@@ -196,11 +196,12 @@ test("REMOTE-04: SDK discovers authorization, registers itself, uses consent and
     assert.ok(clientInfo?.client_id&&url&&verifier)
     assert.equal(url.searchParams.get("state"),state)
     assert.equal(url.searchParams.get("resource"),origin+"/mcp")
-    assert.equal(url.searchParams.get("scope"),"qa:read")
+    assert.equal(url.searchParams.get("scope"),"qa:read qa:write")
     const page=await fetch(url,{redirect:"manual"})
     assert.equal(page.status,200)
-    const request=(await page.text()).match(/name="request" value="([a-f0-9]+)"/)[1]
-    const consent=await form("/oauth/consent",{request,email,password,decision:"approve"},{Origin:origin,Cookie:page.headers.get("set-cookie").split(";")[0]})
+    const html=await page.text();assert.match(html,/Read only/);assert.match(html,/Authorize read and write/)
+    const request=html.match(/name="request" value="([a-f0-9]+)"/)[1]
+    const consent=await form("/oauth/consent",{request,email,password,decision:"approve_read"},{Origin:origin,Cookie:page.headers.get("set-cookie").split(";")[0]})
     assert.equal(consent.status,303)
     const dest=new URL(consent.headers.get("location"))
     assert.equal(dest.searchParams.get("iss"),new URL(origin).href)

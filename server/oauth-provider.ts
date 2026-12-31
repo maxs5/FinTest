@@ -213,7 +213,11 @@ export function createOAuthProvider(
             html(scopes.join(", ")) +
             '</p><p>Use only your invited synthetic .test learner account. Never enter real credentials.</p><form method="post" action="/oauth/consent"><input type="hidden" name="request" value="' +
             request +
-            '"><label>Practice email <input type="email" name="email" required></label><br><label>Practice password <input type="password" name="password" required></label><p><button type="submit" name="decision" value="approve">Authorize agent</button> <button type="submit" name="decision" value="deny" formnovalidate>Cancel</button></p></form></main></html>',
+            '"><label>Practice email <input type="email" name="email" required></label><br><label>Practice password <input type="password" name="password" required></label><p><button type="submit" name="decision" value="approve_read">Read only</button> ' +
+            (scopes.includes("qa:write")
+              ? '<button type="submit" name="decision" value="approve">Authorize read and write</button> '
+              : "") +
+            '<button type="submit" name="decision" value="deny" formnovalidate>Cancel</button></p></form></main></html>',
         )
     },
     async challengeForAuthorizationCode(client, code) {
@@ -320,12 +324,14 @@ export function createOAuthProvider(
       pending.resource !== resource
     )
       throw new AccessDeniedError("Invalid target")
-    if (input.decision !== "approve" && input.decision !== "deny")
+    if (
+      input.decision !== "approve" &&
+      input.decision !== "approve_read" &&
+      input.decision !== "deny"
+    )
       throw new AccessDeniedError("Explicit consent required")
     const user =
-      input.decision === "approve"
-        ? await service.authenticate(input, true)
-        : null
+      input.decision === "deny" ? null : await service.authenticate(input, true)
     return db.transaction(async (tx) => {
       const { rows: consumed } = await tx.query<OAuthRow>(
         "DELETE FROM qa_oauth_pending WHERE request_hash=$1 AND csrf_hash=$2 AND expires_at>NOW() RETURNING *",
@@ -350,7 +356,7 @@ export function createOAuthProvider(
           row.redirect_uri,
           row.challenge,
           resource,
-          row.scopes,
+          input.decision === "approve_read" ? ["qa:read"] : row.scopes,
         ],
       )
       destination.searchParams.set("code", code)

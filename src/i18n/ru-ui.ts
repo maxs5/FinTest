@@ -208,6 +208,13 @@ export const ruUi: Record<string, string> = {
   "Exchange history": "История обмена",
   "Agent-ready QA": "QA для работы с агентами",
   "Automation & agents": "Автоматизация и агенты",
+  "External agent acceptance": "Приёмка внешнего QA-агента",
+  "Practice a complete QA cycle: consent, test design, actual regression, linked evidence, candidate defect and access revocation.":
+    "Полный QA-цикл: согласие, тест-дизайн, реальный регресс, связанные доказательства, дефект кандидата и отзыв доступа.",
+  "Runs on a disposable local database with the official MCP SDK; no AI model or paid API is invoked. A passing control test does not fix the deliberately broken candidate.":
+    "Одноразовая локальная БД и официальный MCP SDK. Без AI-модели и платного API. Успешная проверка контрольной версии не означает исправление учебного дефекта.",
+  "External agent exercise and connection guide":
+    "Практическое задание и подключение внешнего агента",
   "Run repeatable HTTP and database checks with an agent in a local checkout. This page does not execute arbitrary code or contact a paid AI provider.":
     "Запускайте повторяемые HTTP- и SQL-проверки с агентом в локальной копии проекта. Эта страница не выполняет произвольный код и не обращается к платным ИИ.",
   "Discover capabilities": "Посмотреть возможности",
