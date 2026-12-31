@@ -15,7 +15,7 @@ before(async () => {
   await pg.waitReady
   for (const name of migrationNames) await pg.exec(await readFile(new URL("../database/migrations/"+name+".sql", import.meta.url),"utf8"))
   const db = {query:(sql,params)=>pg.query(sql,params),transaction:(fn)=>pg.transaction(tx=>fn(tx))}
-  for (const name of ["auth","accounts","transactions","transfers","logs","cards","payments","exchange","scenarios","qa","reset","team","mentor","events","practice"]) endpoints.set("/api/"+name,makeHandler(name,db,false,true))
+  for (const name of ["auth","accounts","transactions","transfers","logs","cards","payments","exchange","scenarios","qa","reset","team","mentor","events","practice","sql-snapshot"]) endpoints.set("/api/"+name,makeHandler(name,db,false,true))
   server = createServer((req,res)=>{
     const handler=endpoints.get(new URL(req.url,"http://localhost").pathname)
     if(!handler){res.statusCode=404;return res.end()}
@@ -587,4 +587,33 @@ test("PRACTICE-04: submission requires own manual result and incident call plus 
   const pState=(await practices(p)).progress.find(x=>x.task_key==="INC-101")
   assert.equal(pState.status,"SUBMITTED");assert.equal(pState.bug_id,practiceBug.id)
   assert.equal((await practices(p)).calls.filter(x=>x.task_key==="INC-101").length,5)
+})
+
+test("SQL-01: read-only teaching snapshot includes both transfer ledger entries but never other workspace or credentials",async()=>{
+  const owner=await signup("snapshot-owner"),other=await signup("snapshot-other")
+  const a=(await request("/api/accounts",{cookie:owner.cookie})).body.data
+  const b=(await request("/api/accounts",{cookie:other.cookie})).body.data
+  const moved=await post("/api/transfers",owner.cookie,{sourceAccountId:a.accounts[0].id,destinationAccountId:a.recipients[0].id,amount:"20.00",idempotencyKey:"sql-snapshot-transfer"})
+  assert.equal(moved.status,201)
+  assert.equal((await request("/api/sql-snapshot")).status,401)
+  assert.equal((await post("/api/sql-snapshot",owner.cookie,{sql:"SELECT * FROM users"})).status,405)
+  assert.equal((await request("/api/sql-snapshot?sql=SELECT%201",{cookie:owner.cookie})).status,400)
+  const r=await request("/api/sql-snapshot",{cookie:owner.cookie});assert.equal(r.status,200)
+  const snap=r.body.data;assert.equal(snap.rowLimit,100);assert.deepEqual(snap.truncated,[])
+  assert.equal(snap.tables.accounts.length,2)
+  assert.equal(snap.tables.accounts.find(x=>x.account_role==="OWN").balance,"980.00000000")
+  assert.equal(snap.tables.accounts.find(x=>x.account_role==="RECIPIENT").balance,"20.00000000")
+  const ledger=snap.tables.transactions.filter(x=>x.reference===moved.body.data.id)
+  assert.deepEqual(ledger.map(x=>x.direction).sort(),["CREDIT","DEBIT"])
+  assert.equal(snap.tables.events[0].source_request_id,moved.headers.get("x-request-id"))
+  assert.ok(snap.tables.audit_logs.some(x=>x.request_id===moved.headers.get("x-request-id")))
+  for(const secret of [b.accounts[0].id,b.recipients[0].id,"password_hash","token_hash","idempotency_key_hash","snapshot-other@example.test"])assert.ok(!JSON.stringify(snap).includes(secret))
+  const foreign=(await request("/api/sql-snapshot",{cookie:other.cookie})).body.data
+  assert.equal(foreign.tables.transfers.length,0);assert.equal(foreign.tables.events.length,0)
+})
+test("SQL-02: per-table snapshot cap is disclosed rather than silently truncating",async()=>{
+  const owner=await signup("snapshot-cap"),id=owner.body.data.id
+  await pg.query("INSERT INTO audit_log(user_id,action,entity_type,metadata) SELECT $1,'EVENT_RETRY','event','{}'::jsonb FROM generate_series(1,101)",[id])
+  const r=await request("/api/sql-snapshot",{cookie:owner.cookie});assert.equal(r.status,200)
+  assert.equal(r.body.data.tables.audit_logs.length,100);assert.deepEqual(r.body.data.truncated,["audit_logs"])
 })

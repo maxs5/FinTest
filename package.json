@@ -9,7 +9,7 @@
     "build": "pnpm check && pnpm test:runtime && vite build",
     "preview": "vite preview",
     "format": "oxfmt",
-    "format:check": "oxfmt --check src api server *.ts *.js *.json",
+    "format:check": "oxfmt --check src api server shared *.ts *.js *.json",
     "typecheck": "tsc --noEmit",
     "check": "pnpm check:size && pnpm typecheck && pnpm format:check && pnpm lint",
     "lint": "eslint .",

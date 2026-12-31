@@ -29,7 +29,7 @@ import {
 import { useState, type ReactNode } from "react"
 import { IconButton } from "./ui"
 
-export type PageId = "overview" | "accounts" | "activity" | "transfer" | "cards" | "payments" | "exchange" | "qa-dashboard" | "requirements" | "test-cases" | "test-runs" | "bugs" | "releases" | "api" | "environments" | "reports" | "logs" | "agent-qa" | "team-admin" | "mentor" | "mentor-feedback" | "events" | "practice"
+export type PageId = "overview" | "accounts" | "activity" | "transfer" | "cards" | "payments" | "exchange" | "qa-dashboard" | "requirements" | "test-cases" | "test-runs" | "bugs" | "releases" | "api" | "environments" | "reports" | "logs" | "agent-qa" | "team-admin" | "mentor" | "mentor-feedback" | "events" | "practice" | "sql-lab"
 
 type NavItem = {
   id: PageId
@@ -56,6 +56,7 @@ const qaNav: NavItem[] = [
   { id: "bugs", label: "Bugs", icon: Bug },
   { id: "releases", label: "Releases", icon: Rocket },
   { id: "api", label: "API playground", icon: Code2 },
+  { id: "sql-lab", label: "SQL Lab", icon: ServerIcon },
   { id: "agent-qa", label: "Automation & agents", icon: ShieldCheck },
   { id: "logs", label: "Audit logs", icon: ServerIcon },
   { id: "events", label: "Async events", icon: Activity },

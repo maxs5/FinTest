@@ -1,5 +1,6 @@
 {
   "rewrites": [
+    {"source":"/api/sql-snapshot","destination":"/api/gateway?_qa_route=/api/sql-snapshot"},
     {"source":"/api/practice","destination":"/api/gateway?_qa_route=/api/practice"},
     {"source":"/api/events","destination":"/api/gateway?_qa_route=/api/events"},
     {"source": "/api/team", "destination": "/api/gateway?_qa_route=/api/team"},

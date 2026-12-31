@@ -12,7 +12,7 @@ const catalog = {
   requirements: "docs/qa-agent-workflow.md",
   openapi: "public/openapi.json",
   suites: [
-    {id:"regression", description:"Real HTTP + PostgreSQL-compatible integration checks: auth, ownership, transfer, cards, payments, exchange, ledger, audit, scoped access, transactional outbox and simulated consumer failure, practice tickets and isolated release candidates",readOnlyOutsideSandbox:true},
+    {id:"regression", description:"Real HTTP + PostgreSQL-compatible integration checks: auth, ownership, transfer, cards, payments, exchange, ledger, audit, scoped access, transactional outbox and simulated consumer failure, practice tickets, isolated release candidates and bounded SQL snapshots",readOnlyOutsideSandbox:true},
     {id:"browser",description:"Real Playwright Chromium workflow against local disposable server: registration, freeze, payment replay, lost response and FX",prerequisites:["pnpm build","pnpm exec playwright install chromium"],readOnlyOutsideSandbox:true},
   ],
   guardrails:["No production or remote targets","No arbitrary shell or SQL input","Never report unexecuted tests as passed","Human reviews patches before merge"],

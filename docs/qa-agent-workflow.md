@@ -35,6 +35,7 @@ JSON: runId, suite, environment, timestamps, status, exitCode, checks (имя/с
 - PAY-01: оплата 201, списание, debit ledger и audit request ID. PAY-02: replay 200 без повторного списания, иной payload 409, чужая карта 404, невалидная сумма 400.
 - PAY-03: UTC-дневной лимит, границы, атомарный rollback при недостатке средств.
 - FX-01: EUR→USD, комиссия round(amount*0.01,2), credit round((amount-fee)*1.10,2), обе проводки. FX-02: повтор/конфликт/rollback, изоляция.
+- SQL-01–02: scoped read-only snapshot, две проводки перевода, изоляция пользователей, запрет серверного произвольного SQL, явное усечение. UI-05 выполняет PostgreSQL в браузере: SELECT и JOIN, запрет DML, обновление снимка после операции.
 - PRACTICE-01–04: реальный backlog и сохранение прогресса; синтетические release candidates выполняются только в отдельных таблицах; приёмка требует собственный ручной результат и, для инцидента, реальный request ID с связанным багом. Не считать SUBMITTED автоматической оценкой.
 - EVENT-01–04: атомарный outbox, задержка consumer, retry, dead-letter, redrive, обработка без дублей, correlation ID source + consumer, SQL и логи с изоляцией. Ручной consumer PostgreSQL, эмуляция отказа явно помечена; не настоящий Kafka.
 - TEAM-01–03, MENTOR-01–02: приватные приглашения, роль от сервера, права владельца, scope назначения, запрет изменения чужого QA, комментарии, отзыв доступа и сессий. Только disposable fixtures.
