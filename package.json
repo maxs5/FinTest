@@ -10,7 +10,7 @@
     "preview": "vite preview",
     "format": "oxfmt",
     "format:check": "oxfmt --check src api server shared *.ts *.js *.json",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsc --noEmit && tsc --project tsconfig.functions.json --noEmit",
     "check": "pnpm check:size && pnpm typecheck && pnpm format:check && pnpm lint",
     "lint": "eslint .",
     "db:migrate": "node database/scripts/migrate.mjs",
