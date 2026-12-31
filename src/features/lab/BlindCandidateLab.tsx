@@ -70,7 +70,7 @@ export function BlindCandidateLab({ role }: { role?: string }) {
     body: unknown
   } | null>(null)
   const [confirmReset, setConfirmReset] = useState(false)
-  const canSeeCatalog = role === "ADMIN" || role === "MENTOR"
+  const canSeeCatalog = role === "MENTOR"
   async function load() {
     setWorkspace(await api<Workspace>("/api/candidate"))
   }

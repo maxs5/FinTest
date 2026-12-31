@@ -48,10 +48,9 @@ export function createBlindCandidateService(db: Database) {
     }
   }
   async function catalog(userId: string, role: string) {
-    if (role !== "ADMIN" && role !== "MENTOR")
-      throw new LabError(403, "TEAM_ACCESS_DENIED")
+    if (role !== "MENTOR") throw new LabError(403, "TEAM_ACCESS_DENIED")
     return db.transaction(async (tx) => {
-      await requireTeamRole(tx, userId, role)
+      await requireTeamRole(tx, userId, "MENTOR")
       return { revision: "candidate-v1", defects: blindDefects }
     })
   }

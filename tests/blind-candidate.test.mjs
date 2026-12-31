@@ -42,7 +42,8 @@ test("BLIND-ACCESS: real session required; role-restricted answer key; no answer
   assert.equal(normal.data.revision,"candidate-v1")
   assert.equal(normal.data.state.balances.EUR,"1000.00")
   assert.ok(!JSON.stringify(normal.data).includes("BL-01"))
-  for(const cookie of [mentor,admin]){
+  assert.equal((await req("/api/candidate?view=catalog",admin)).status,403)
+  for(const cookie of [mentor]){
     const catalog=await req("/api/candidate?view=catalog",cookie)
     assert.equal(catalog.status,200)
     assert.equal(catalog.data.defects.length,25)

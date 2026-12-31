@@ -88,6 +88,19 @@ test("UI-03: owner invites and assigns mentor, learner receives scoped feedback"
     await expect(
       learner.getByRole("heading", { name: "Mentor review scenario" }),
     ).toBeVisible()
+    // Owner can practise blind: even an ADMIN cannot retrieve the mentor answer key.
+    await page.getByRole("button",{name:"Release candidate lab",exact:true}).click()
+    await expect(page.getByRole("heading",{name:"Release candidate lab"})).toBeVisible()
+    await expect(page.getByRole("heading",{name:"Mentor answer key"})).toHaveCount(0)
+    expect((await page.request.get("/api/candidate?view=catalog")).status()).toBe(403)
+    await mentor.getByRole("button",{name:"Release candidate lab",exact:true}).click()
+    await expect(mentor.getByRole("button",{name:"Reveal answer key"})).toBeVisible()
+    await expect(mentor.getByText("25 known defects")).toHaveCount(0)
+    await mentor.getByRole("button",{name:"Reveal answer key"}).click()
+    await expect(mentor.getByText("25 known defects")).toBeVisible()
+    await mentor.getByRole("button",{name:"Hide answer key"}).click()
+    await expect(mentor.getByText("25 known defects")).toHaveCount(0)
+    await page.getByRole("button",{name:"Team administration",exact:true}).click()
     await page.getByRole("button", { name: "Refresh", exact: true }).click()
     await page
       .getByLabel("Mentor", { exact: true })
