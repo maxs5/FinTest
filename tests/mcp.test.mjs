@@ -117,6 +117,9 @@ test("MCP-05: local agent reads scoped release readiness through the same REST A
 
 test("MCP-06: local agent executes custom plan through actual HTTP and imports stored evidence",async()=>{
  await call("qa_sign_in",{action:"register",email:"mcp-custom@example.test",password,name:"Custom learner"})
+ const design=(await call("qa_design_generate",{spec:{technique:"decision",conditions:["A","B"]}})).data
+ assert.equal(design.rows.length,4)
+ assert.ok(design.rows.every(row=>!Object.hasOwn(row,"expected")))
  const contract=(await call("qa_candidate_requirements")).data
  assert.ok(contract.revisions.includes("candidate-v2"))
  const req=(await call("qa_create_requirement",{title:"Transfer contract",specification:"Execute authored plan"})).data

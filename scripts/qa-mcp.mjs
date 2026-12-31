@@ -2,6 +2,7 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js"
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js"
 import { z } from "zod"
+import { designSpecSchema, generateTestDesign } from "../shared/test-design.ts"
 import { automationPlanMcpSchema } from "../shared/custom-automation-mcp.ts"
 import { candidateRevisions } from "../shared/candidate-revisions.ts"
 import { candidateRequirements,candidateOperations } from "../shared/blind-candidate-contract.ts"
@@ -62,6 +63,7 @@ tool("qa_candidate_request","Execute one isolated candidate request. Returns act
   return {httpStatus:r.status,...r.payload}
 })
 tool("qa_submit_ticket","Submit real linked manual result and optional bug. Submission is not an automatic pass.",{taskKey,resultId:id,bugId:id.optional()},async a=>(await call("/api/practice",{action:"submit",...a})).payload)
+tool("qa_design_generate","Generate worksheet from explicit requirements, no execution or hidden answers.",{spec:designSpecSchema},async a=>({data:generateTestDesign(a.spec)}),true)
 tool("qa_candidate_requirements","Public requirements and operation templates, no defect answer key.",{},async()=>({data:{revisions:candidateRevisions,requirements:candidateRequirements,templates:candidateOperations}}),true)
 tool("qa_automation_list","List owned custom automation runs.",{},async()=>(await call("/api/automation")).payload,true)
 tool("qa_automation_read","Read owned actual report and stored observations.",{runId:id},async a=>(await call("/api/automation?runId="+encodeURIComponent(a.runId))).payload,true)

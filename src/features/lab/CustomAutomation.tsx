@@ -19,12 +19,12 @@ import {
   type Operator,
 } from "../../../shared/custom-automation"
 import { api } from "./client"
+import { downloadJson } from "./download-json"
 import { TraceLink } from "./TraceLink"
 import { AutomationAttach } from "./AutomationAttach"
 import { RegressionSuites } from "./RegressionSuites"
 import {
   automationDetail,
-  downloadAutomationJSON,
   executeAutomation,
   type Run,
   type History,
@@ -449,10 +449,7 @@ export function CustomAutomation() {
             disabled={busy}
             onClick={() => {
               try {
-                downloadAutomationJSON(
-                  toPlan(draft),
-                  "fintest-automation-plan.json",
-                )
+                downloadJson(toPlan(draft), "fintest-automation-plan.json")
               } catch (e) {
                 setError(
                   e instanceof SyntaxError
@@ -595,7 +592,7 @@ export function CustomAutomation() {
             <Button
               variant="secondary"
               onClick={() =>
-                downloadAutomationJSON(run, "fintest-automation-report.json")
+                downloadJson(run, "fintest-automation-report.json")
               }
             >
               {tr("Download report")}

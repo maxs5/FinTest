@@ -15,6 +15,11 @@ import { createQaService } from "./qa-service.ts"
 import { releaseReadiness, releaseEnvironments } from "./release-readiness.ts"
 import { createRegressionSuiteService } from "./regression-suite-service.ts"
 import { createCustomAutomationService } from "./custom-automation-service.ts"
+import {
+  designSpecSchema,
+  generateTestDesign,
+  DesignError,
+} from "../shared/test-design.ts"
 import { automationPlanMcpSchema } from "../shared/custom-automation-mcp.ts"
 import {
   candidateOperations,
@@ -95,7 +100,12 @@ function makeRemoteServer(db: Database, user: string, scopes: string[]) {
             content: [
               {
                 type: "text",
-                text: e instanceof LabError ? e.code : "TOOL_FAILED",
+                text:
+                  e instanceof LabError
+                    ? e.code
+                    : e instanceof DesignError
+                      ? e.message
+                      : "TOOL_FAILED",
               },
             ],
           }
@@ -201,6 +211,12 @@ function makeRemoteServer(db: Database, user: string, scopes: string[]) {
     { taskKey, resultId: id, bugId: id.optional() },
     (args) => practiceAction("submit", args),
     true,
+  )
+  tool(
+    "qa_design_generate",
+    "Generate boundary, equivalence, decision, state or pairwise test data from explicit input. No execution, hidden answers or expected outcomes.",
+    { spec: designSpecSchema },
+    async (a) => ({ data: generateTestDesign(a.spec) }),
   )
   tool(
     "qa_candidate_requirements",

@@ -807,3 +807,64 @@ Object.assign(ruUi, {
   SUITE_NOT_FOUND: "Набор не найден",
   SUITE_BATCH_NOT_FOUND: "Прогон набора не найден",
 })
+
+Object.assign(ruUi, {
+  "Test design lab": "Тренажёр тест-дизайна",
+  "Boundary value analysis": "Анализ граничных значений",
+  "Equivalence partitioning": "Классы эквивалентности",
+  "Decision table": "Таблица решений",
+  "State transition testing": "Переходы состояний",
+  "Pairwise testing": "Попарное тестирование (pairwise)",
+  "Turn your own requirement into test data. The generator does not inspect the bank, diagnose bugs or supply expected results.":
+    "Преврати своё требование в тестовые данные. Конструктор не проверяет банк, не раскрывает баги и не подсказывает ожидаемый результат.",
+  "Test design technique": "Техника тест-дизайна",
+  "Use an inclusive numeric range. Check both limits and their adjacent discrete values. Duplicates are removed.":
+    "Укажи числовой диапазон с включёнными границами. Конструктор проверяет обе границы и соседние значения. Повторы удаляются.",
+  "Use a representative of each numeric partition: below, within and above an inclusive range. Other formats and classes need separate tests.":
+    "По одному представителю каждого класса: ниже, внутри и выше диапазона. Другие форматы и классы проверяй отдельно.",
+  "Input field": "Проверяемое поле",
+  "Lower inclusive bound": "Нижняя граница включительно",
+  "Upper inclusive bound": "Верхняя граница включительно",
+  "Input precision": "Точность значения",
+  "Whole numbers (step 1)": "Целые числа (шаг 1)",
+  "Two decimals (step 0.01)": "Два знака после точки (шаг 0,01)",
+  "Provide two to four independent Boolean conditions. Every true/false combination is listed; you must determine the expected action and exclude impossible combinations yourself.":
+    "Укажи от двух до четырёх логических условий. Получишь все сочетания true/false. Ожидаемое действие и невозможные сочетания определяй самостоятельно.",
+  "Conditions separated by commas": "Условия через запятую",
+  "Provide states and events. The worksheet lists every state/event combination. Determine the next state or rejection from the requirement.":
+    "Укажи состояния и события. Получишь все пары состояние/событие. Определи следующее состояние или отказ по требованиям.",
+  "States separated by commas": "Состояния через запятую",
+  "Events separated by commas": "События через запятую",
+  "Enter two to four parameters, each with two to four values. Use one line per parameter. Pairwise covers every pair of values across parameters, not all combinations; constraints are not applied.":
+    "Укажи 2–4 параметра с 2–4 значениями каждый, по одному параметру на строку. Pairwise покрывает все пары значений разных параметров, но не все сочетания. Ограничения не учитываются.",
+  "Factors and values": "Параметры и значения",
+  "Generate test data": "Сформировать тестовые данные",
+  "Design worksheet": "Таблица тестовых данных",
+  "Generated rows:": "Строк:",
+  "Download worksheet": "Скачать таблицу",
+  "Covered pairs:": "Покрыто пар:",
+  "Full combinations:": "Всего сочетаний:",
+  "These are data combinations, not executed tests. Choose a row to create a real test case with your own steps and expected result.":
+    "Это наборы данных, а не результаты тестирования. Выбери строку, чтобы создать тест-кейс со своими шагами и ожидаемым результатом.",
+  "Numeric partition": "Класс значения",
+  "Below range": "Ниже диапазона",
+  "Within range": "В диапазоне",
+  "Above range": "Выше диапазона",
+  "Use row": "Выбрать строку",
+  "Create a test case from row": "Создать тест-кейс по строке",
+  "Create a requirement first": "Сначала создай требование",
+  "Test case saved — open it": "Тест-кейс сохранён — открыть",
+  "Test design data": "Тестовые данные",
+  "For a read-only test, leave postconditions empty. For a state-changing test, describe how the initial state is restored or use a disposable fixture.":
+    "Для проверки чтения оставь постусловия пустыми. Для проверки с изменением состояния опиши восстановление исходного состояния или используй одноразовые тестовые данные.",
+  "Save designed test case": "Сохранить тест-кейс",
+  State: "Состояние",
+  Event: "Событие",
+  DESIGN_INVALID_INPUT: "Проверь число полей, длину и формат значений",
+  DESIGN_DUPLICATE_LABEL: "Имена и значения не должны повторяться",
+  DESIGN_INVALID_NUMBER: "Введи число с допустимой точностью через точку",
+  DESIGN_RANGE_REVERSED: "Нижняя граница должна быть не больше верхней",
+  DESIGN_PAIRWISE_UNCOVERED: "Не удалось покрыть все пары",
+  DESIGN_CASE_REQUIRED:
+    "Заполни название, требование, шаги и ожидаемый результат",
+})

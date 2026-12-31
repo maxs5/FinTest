@@ -6,12 +6,8 @@ import {
   type CandidateRevision,
 } from "../../../shared/candidate-revisions"
 import { api } from "./client"
-import {
-  downloadAutomationJSON,
-  executeAutomation,
-  type History,
-  type Run,
-} from "./automation-client"
+import { downloadJson } from "./download-json"
+import { executeAutomation, type History, type Run } from "./automation-client"
 
 type Suite = {
   id: string
@@ -300,10 +296,7 @@ export function RegressionSuites({
               <Button
                 variant="secondary"
                 onClick={() =>
-                  downloadAutomationJSON(
-                    batch,
-                    "fintest-regression-suite-report.json",
-                  )
+                  downloadJson(batch, "fintest-regression-suite-report.json")
                 }
               >
                 {tr("Download suite report")}

@@ -1,6 +1,7 @@
 import { useTranslation, LanguageContext } from "./i18n/Language"
 import {
   Component,
+  lazy,
   Suspense,
   useEffect,
   useState,
@@ -38,6 +39,10 @@ import { TeamAdminPanel } from "./features/lab/TeamAdminPanel"
 import { MentorPanel, MentorFeedback } from "./features/lab/MentorPanel"
 import { LiveQAWorkspace } from "./features/lab/QaWorkspace"
 
+const TestDesignLab = lazy(async () => ({
+  default: (await import("./features/lab/TestDesignLab")).TestDesignLab,
+}))
+
 const pageIds: PageId[] = [
   "overview",
   "accounts",
@@ -64,6 +69,7 @@ const pageIds: PageId[] = [
   "practice",
   "candidate",
   "custom-automation",
+  "test-design",
   "sql-lab",
   "settings",
   "trace",
@@ -226,6 +232,7 @@ export default function App() {
     practice: <PracticeLab onNavigate={setPage} />,
     candidate: <BlindCandidateLab role={user.role} />,
     "custom-automation": <CustomAutomation />,
+    "test-design": <TestDesignLab />,
     "sql-lab": <SqlLab />,
     settings: (
       <WorkspaceSettings user={user} onSignOut={() => void signOut()} />
