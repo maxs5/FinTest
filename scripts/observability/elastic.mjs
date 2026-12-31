@@ -19,6 +19,16 @@ export function verifyKibanaStatus(status){
   assert.equal(status.status?.core?.savedObjects?.level,"available","Kibana saved objects service not ready")
   return {version:status.version.number,overall:status.status.overall?.level}
 }
+export async function readJsonResponse(response,method,path){
+  if(!response.ok)throw Error(method+" "+path+" failed: HTTP "+response.status)
+  const body=await response.text()
+  // Kibana DELETE may return HTTP 200 without a body (not only 204).
+  if(!body.trim()){
+    if(method==="DELETE")return {}
+    throw Error(method+" "+path+" returned no JSON")
+  }
+  return JSON.parse(body)
+}
 export async function openElasticLab({elasticUrl,kibanaUrl}={}){
   if(process.env.VERCEL||process.env.FINTEST_ENVIRONMENT)throw Error("Log lab is local disposable only")
   const elastic=localOrigin(elasticUrl,19200),kibana=localOrigin(kibanaUrl,15601)
@@ -31,9 +41,7 @@ export async function openElasticLab({elasticUrl,kibanaUrl}={}){
       headers:{Accept:"application/json",...(origin===kibana?{"kbn-xsrf":"fintest-local"}:{}),...(body===undefined?{}:{"Content-Type":ndjson?"application/x-ndjson":"application/json"})},
       ...(body===undefined?{}:{body:ndjson?body:JSON.stringify(body)})
     })
-    if(!response.ok)throw Error(method+" "+path+" failed: HTTP "+response.status)
-    if(response.status===204)return {}
-    return response.json()
+    return readJsonResponse(response,method,path)
   }
   const es=(...args)=>request(elastic,...args),kb=(...args)=>request(kibana,...args)
   // Verify both service identities, version and an active free license before any write.
@@ -85,8 +93,16 @@ export async function openElasticLab({elasticUrl,kibanaUrl}={}){
     if(keep)return {status:"KEPT",index,dataViewId}
     const errors=[]
     // Only the exact objects created by this instance, never wildcard deletion.
-    if(dataViewId)try{await kb("/api/data_views/data_view/"+encodeURIComponent(dataViewId),"DELETE")}catch(e){errors.push(String(e.message))}
-    if(indexCreated)try{await es("/"+index,"DELETE")}catch(e){errors.push(String(e.message))}
+    if(dataViewId)try{
+      const path="/api/data_views/data_view/"+encodeURIComponent(dataViewId)
+      await kb(path,"DELETE")
+      await assert.rejects(kb(path),/HTTP 404/,"Created Kibana Data View must be absent")
+    }catch(e){errors.push(String(e.message))}
+    if(indexCreated)try{
+      const path="/"+index
+      await es(path,"DELETE")
+      await assert.rejects(es(path),/HTTP 404/,"Created Elasticsearch index must be absent")
+    }catch(e){errors.push(String(e.message))}
     return {status:errors.length?"INCOMPLETE":"CLEANED",errors}
   }
   return {runId,index,elastic,kibana,clusterId:info.cluster_uuid,version:info.version.number,license:license.type,create,bulk,search,createView,close}

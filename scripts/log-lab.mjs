@@ -42,7 +42,7 @@ try{
   outcome.status="PASSED"
 }catch(e){outcome.error=String(e.message);process.exitCode=1}
 finally{
-  if(lab){outcome.cleanup=await lab.close(keep);if(outcome.cleanup.status==="INCOMPLETE"){outcome.status="FAILED";process.exitCode=1}}
+  if(lab){outcome.cleanup=await lab.close(keep);if(outcome.cleanup.status==="INCOMPLETE"){outcome.status="FAILED";outcome.error="Cleanup incomplete: "+outcome.cleanup.errors.join("; ");process.exitCode=1}}
   if(bank)await bank.close()
   console.log(JSON.stringify(outcome,null,2))
 }

@@ -1,6 +1,6 @@
 import test from "node:test"
 import assert from "node:assert/strict"
-import { localOrigin,openElasticLab,verifyKibanaStatus } from "../scripts/observability/elastic.mjs"
+import { localOrigin,openElasticLab,verifyKibanaStatus,readJsonResponse } from "../scripts/observability/elastic.mjs"
 import { openDisposableBank } from "../scripts/disposable-bank.mjs"
 import { collectEvidence } from "../scripts/observability/scenario.mjs"
 
@@ -41,4 +41,12 @@ test("LOG-GUARD-03: redacted Kibana status cannot prove service identity or save
   const valid={version:{number:"9.6.0"},status:{overall:{level:"degraded"},core:{elasticsearch:{level:"available"},savedObjects:{level:"available"}}}}
   assert.deepEqual(verifyKibanaStatus(valid),{version:"9.6.0",overall:"degraded"})
   assert.throws(()=>verifyKibanaStatus({...valid,status:{...valid.status,core:{...valid.status.core,savedObjects:{level:"unavailable"}}}}),/saved objects/)
+})
+
+
+test("LOG-GUARD-04: Kibana empty successful DELETE is accepted; missing JSON on reads is not",async()=>{
+  assert.deepEqual(await readJsonResponse(new Response(null,{status:200}),"DELETE","/local/view"),{})
+  assert.deepEqual(await readJsonResponse(new Response(null,{status:204}),"DELETE","/local/view"),{})
+  await assert.rejects(readJsonResponse(new Response(null,{status:200}),"GET","/local/view"),/no JSON/)
+  await assert.rejects(readJsonResponse(new Response(null,{status:404}),"GET","/local/view"),/HTTP 404/)
 })
