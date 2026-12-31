@@ -1,5 +1,29 @@
 // Presentation strings only; API values and user content remain unchanged.
 export const ruUi: Record<string, string> = {
+  "Attach automation evidence": "Связать доказательства автотеста",
+  "Attach the completed server-recorded report to an existing test case. Its result is calculated from the assertions, not entered manually. Partial results are blocked.":
+    "Свяжите завершённый серверный отчёт с тест-кейсом. Результат вычисляется по проверкам, а не вводится вручную. Частичные прогоны блокируются.",
+  "Evidence attached": "Доказательства привязаны",
+  "Open QA run": "Открыть QA-прогон",
+  "Automation test case": "Тест-кейс автопроверки",
+  "Automation release": "Релиз автопроверки",
+  "Attach report": "Привязать отчёт",
+  "Create a test case first": "Сначала создайте тест-кейс",
+  "Agent custom automation workflow": "Работа агента с автотестами",
+  "An authorized agent can read public requirements, create a bounded plan, execute steps, inspect actual assertions, and attach completed evidence to a test case. No model API is needed for the tools themselves.":
+    "Авторизованный агент может прочитать требования, составить ограниченный сценарий, выполнить шаги, изучить результаты и связать отчёт с тест-кейсом. Для самих инструментов не требуется API модели.",
+  "Remote MCP returns candidate-equivalent statuses, not separate network HTTP responses. UI checks require local Playwright. The personal AI client is not connected automatically.":
+    "Удалённый MCP возвращает эквивалент статуса кандидата, а не отдельные сетевые HTTP-ответы. UI-проверки требуют локального Playwright. Личный AI-клиент не подключается автоматически.",
+  AUTOMATION_RETEST_EVIDENCE_REQUIRED:
+    "Для подтверждения нужен завершённый успешный повтор того же сценария в новой версии после Fixed.",
+  AUTOMATION_RUN_INCOMPLETE: "Сначала завершите прогон.",
+  USE_SERVER_AUTOMATION_IMPORT:
+    "Для серверного отчёта используйте привязку автотеста.",
+  AUTOMATION_ENVIRONMENT_UNKNOWN: "Не удалось подтвердить среду выполнения.",
+  "Select case": "Выберите тест-кейс",
+  "No release": "Без релиза",
+  Release: "Релиз",
+
   "Custom automation": "Свои автотесты",
   "Create your own checks, run real HTTP steps in an isolated fixture, and compare versions. The runner never changes your practice bank or reveals the answer key.":
     "Создавайте свои проверки, запускайте реальные HTTP-шаги в изолированной среде и сравнивайте версии. Автотесты не изменяют ваш учебный банк и не раскрывают ответы.",

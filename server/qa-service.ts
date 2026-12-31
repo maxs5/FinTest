@@ -1,4 +1,9 @@
 import { createHash } from "node:crypto"
+import {
+  readCustomAutomationRun,
+  serverAutomationHash,
+} from "./custom-automation-service.ts"
+import { validateAutomationRetest } from "./automation-retest.ts"
 import { requireCandidateRetest } from "./candidate-retest.ts"
 import {
   LabError,
@@ -141,6 +146,7 @@ export function createQaService(db: Database) {
           "bug.create",
           "bug.status",
           "report.import",
+          "automation.import",
           "agent.revoke_all",
         ])
         switch (action) {
@@ -272,13 +278,31 @@ export function createQaService(db: Database) {
                 [candidate.id, bug.id, user],
               )
               if (!later.length) fail(409, "VALID_RETEST_REQUIRED")
-              await requireCandidateRetest(
+              const candidateRun = await own(
+                tx,
+                "qa_runs",
+                user,
+                String(candidate.run_id),
+              )
+              const automated = await validateAutomationRetest(
                 tx,
                 user,
                 original,
                 candidate,
+                candidateRun,
                 bug.fixed_at,
               )
+              if (!automated) {
+                if (candidateRun.source !== "MANUAL")
+                  fail(409, "VALID_RETEST_REQUIRED")
+                await requireCandidateRetest(
+                  tx,
+                  user,
+                  original,
+                  candidate,
+                  bug.fixed_at,
+                )
+              }
               retest = candidate.id
             }
             row = await update(tx, "qa_bugs", user, String(bug.id), {
@@ -306,6 +330,82 @@ export function createQaService(db: Database) {
             row = { id: user, revoked: rows.length }
             break
           }
+          case "automation.import": {
+            if (
+              Object.keys(body).some(
+                (k) => !["action", "runId", "caseId", "releaseId"].includes(k),
+              )
+            )
+              fail(400, "INVALID_AUTOMATION_INPUT")
+            const runId = id(body.runId),
+              caseId = id(body.caseId),
+              release = maybeId(body.releaseId)
+            const test = await own(tx, "qa_cases", user, caseId)
+            if (release) await own(tx, "qa_releases", user, release)
+            const report = await readCustomAutomationRun(tx, user, runId)
+            if (report.summary.status === "IN_PROGRESS")
+              fail(409, "AUTOMATION_RUN_INCOMPLETE")
+            if (!["LOCAL", "QA"].includes(report.build.environment))
+              fail(409, "AUTOMATION_ENVIRONMENT_UNKNOWN")
+            const hash = serverAutomationHash(report, caseId, release)
+            const prior = await tx.query(
+              "SELECT * FROM qa_runs WHERE user_id=$1 AND runner_run_id=$2",
+              [user, runId],
+            )
+            if (prior.rows.length) {
+              if (prior.rows[0].report_hash !== hash)
+                fail(409, "REPORT_ID_CONFLICT")
+              const existing = await tx.query(
+                "SELECT id,status FROM qa_results WHERE user_id=$1 AND run_id=$2 AND case_id=$3",
+                [user, prior.rows[0].id, caseId],
+              )
+              if (!existing.rows.length) fail(409, "REPORT_ID_CONFLICT")
+              return {
+                ...prior.rows[0],
+                resultId: existing.rows[0].id,
+                resultStatus: existing.rows[0].status,
+                replayed: true,
+              }
+            }
+            await limit(tx, "qa_runs", user)
+            await capResults(tx, user, 1)
+            row = await insert(tx, "qa_runs", {
+              user_id: user,
+              release_id: release,
+              title: "Server automation: " + report.plan.name,
+              environment: report.build.environment,
+              source: "IMPORTED",
+              runner_run_id: runId,
+              report_hash: hash,
+            })
+            const status =
+              report.summary.status === "PASSED"
+                ? "PASSED"
+                : report.summary.status === "FAILED"
+                  ? "FAILED"
+                  : "BLOCKED"
+            const result = await insert(tx, "qa_results", {
+              user_id: user,
+              run_id: row.id,
+              case_id: caseId,
+              title: test.title,
+              status,
+              request_id: runId,
+              evidence: JSON.stringify({
+                source: "SERVER_RECORDED_AUTOMATION",
+                revision: report.plan.revision,
+                build: report.build,
+                summary: report.summary,
+                steps: report.steps.map((s) => ({
+                  requestId: s.requestId,
+                  transport: s.transport,
+                  status: s.status,
+                })),
+              }),
+            })
+            row = { ...row, resultId: result.id, resultStatus: result.status }
+            break
+          }
           case "report.import": {
             const report = record(body.report),
               runId = id(report.runId),
@@ -316,6 +416,12 @@ export function createQaService(db: Database) {
                 "kafka",
                 "logs",
               ])
+            const ownedAutomation = await tx.query(
+              "SELECT id FROM audit_log WHERE user_id=$1 AND entity_type='candidate_automation_v1' AND action='CANDIDATE_AUTO_START' AND entity_id=$2 LIMIT 1",
+              [user, runId],
+            )
+            if (ownedAutomation.rows.length)
+              fail(409, "USE_SERVER_AUTOMATION_IMPORT")
             if (
               report.environment !== "local-disposable-pglite" ||
               !Array.isArray(report.checks) ||

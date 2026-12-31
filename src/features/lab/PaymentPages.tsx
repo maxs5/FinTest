@@ -509,6 +509,42 @@ export function AgentQA() {
         )}
       />
       <ConsistencyChecks />
+      <Card className="p-5 space-y-3">
+        <h2 className="font-semibold">
+          {tr("Agent custom automation workflow")}
+        </h2>
+        <p className="text-sm">
+          {tr(
+            "An authorized agent can read public requirements, create a bounded plan, execute steps, inspect actual assertions, and attach completed evidence to a test case. No model API is needed for the tools themselves.",
+          )}
+        </p>
+        <ol className="list-decimal pl-5 text-sm space-y-1">
+          <li>
+            <code>qa_candidate_requirements</code>
+          </li>
+          <li>
+            <code>qa_automation_start</code> → <code>qa_automation_step</code>
+          </li>
+          <li>
+            <code>qa_automation_read</code> → <code>qa_automation_import</code>
+          </li>
+          <li>
+            <code>qa_create_bug</code> / <code>qa_release_readiness</code>
+          </li>
+        </ol>
+        <p className="text-xs text-muted">
+          {tr(
+            "Remote MCP returns candidate-equivalent statuses, not separate network HTTP responses. UI checks require local Playwright. The personal AI client is not connected automatically.",
+          )}
+        </p>
+        <a
+          className="text-sm underline text-accent-strong"
+          href="#/custom-automation"
+        >
+          {tr("Custom automation")}
+        </a>
+      </Card>
+
       <div className="grid md:grid-cols-2 gap-4">
         <Card className="p-5">
           <h2 className="font-semibold">{tr("Discover capabilities")}</h2>

@@ -44,7 +44,7 @@ before(async () => {
   if (process.env.VERCEL || process.env.FINTEST_ENVIRONMENT) throw Error("Run acceptance only in a disposable local environment")
   pg = await openLocalDatabase()
   const db = { query: (sql, args) => pg.query(sql, args), transaction: fn => pg.transaction(tx => fn(tx)) }
-  const handlers = new Map(["auth", "qa", "accounts"].map(name => ["/api/" + name, makeHandler(name, db, false, true)]))
+  const handlers = new Map(["auth", "qa", "accounts", "automation"].map(name => ["/api/" + name, makeHandler(name, db, false, true)]))
   let gateway
   server = createServer((req, res) => {
     const handler = handlers.get(new URL(req.url, "http://127.0.0.1").pathname)
@@ -188,7 +188,56 @@ test("AGENT-05: actual UI REST read sees agent work, another learner cannot see 
   assert.deepEqual((await rest("/api/accounts", { cookie: ownerCookie })).data.accounts, initialAccounts)
 })
 
-test("AGENT-06: learner revokes external access in UI REST API and SDK can no longer read", async () => {
+test("AGENT-06: custom MCP plan, server evidence, linked bug and evidence-gated newer retest",async()=>{
+  const publicContract=(await call("qa_candidate_requirements")).data
+  assert.ok(publicContract.requirements.length>0)
+  assert.ok(!JSON.stringify(publicContract).includes("BL-01"))
+  const plan={schemaVersion:1,name:"External agent scenario",revision:"candidate-v1",steps:[{input:{operation:"transfer",amount:"0",idempotencyKey:"external-plan"},assertions:[{path:"status",operator:"eq",expected:400}]}]}
+  const requirement=(await call("qa_create_requirement",{title:"Candidate scenario requirement",specification:"Follow amount contract"})).data
+  const tc=(await call("qa_create_case",{requirementId:requirement.id,title:"Agent scenario case",steps:"Send the actual test input",expected:"Follow contract",priority:"HIGH"})).data
+  const first=(await call("qa_automation_start",{plan})).data
+  await denied("qa_automation_import",{runId:first.id,caseId:tc.id})
+  await denied("qa_automation_step",{runId:first.id,index:1})
+  const step=await call("qa_automation_step",{runId:first.id,index:0})
+  assert.equal(step.candidateStatus,201);assert.equal(step.transport,"MCP")
+  assert.equal(step.data.step.transport,"MCP")
+  assert.equal(step.data.summary.status,"FAILED")
+  await denied("qa_automation_step",{runId:first.id,index:0})
+  const report=(await call("qa_automation_read",{runId:first.id})).data
+  const viaRest=(await rest("/api/automation?runId="+first.id,{cookie:ownerCookie})).data
+  assert.deepEqual(viaRest,report)
+  await rest("/api/automation?runId="+first.id,{cookie:otherCookie,expected:404})
+  assert.ok((await call("qa_automation_list")).data.runs.some(r=>r.id===first.id))
+  const linked=(await call("qa_automation_import",{runId:first.id,caseId:tc.id,releaseId:release.id})).data
+  assert.equal(linked.resultStatus,"FAILED")
+  assert.equal((await call("qa_automation_import",{runId:first.id,caseId:tc.id,releaseId:release.id})).data.replayed,true)
+  await denied("qa_automation_import",{runId:first.id,caseId:controlCase.id})
+  await denied("qa_import_report",{report:{runId:first.id,suite:"regression",environment:"local-disposable-pglite",checks:[{name:"Forged",status:"passed"}]}})
+  const b=(await call("qa_create_bug",{resultId:linked.resultId,title:"Candidate contract mismatch",steps:"Execute authored scenario",expected:"Contract",actual:"Unexpected",severity:"HIGH"})).data
+  const premature=(await call("qa_automation_start",{plan:{...plan,revision:"candidate-v2"}})).data
+  assert.equal((await call("qa_automation_step",{runId:premature.id,index:0})).data.summary.status,"PASSED")
+  await call("qa_update_bug_status",{id:b.id,status:"IN_PROGRESS"})
+  await call("qa_update_bug_status",{id:b.id,status:"FIXED"})
+  const early=(await call("qa_automation_import",{runId:premature.id,caseId:tc.id})).data
+  await denied("qa_update_bug_status",{id:b.id,status:"VERIFIED",retestResultId:early.resultId})
+  const wrongPlan={...plan,revision:"candidate-v2",steps:[{input:{operation:"transfer",amount:"12.34",idempotencyKey:"other-plan"},assertions:[{path:"status",operator:"eq",expected:201}]}]}
+  const wrong=(await call("qa_automation_start",{plan:wrongPlan})).data
+  assert.equal((await call("qa_automation_step",{runId:wrong.id,index:0})).data.summary.status,"PASSED")
+  const wrongLinked=(await call("qa_automation_import",{runId:wrong.id,caseId:tc.id})).data
+  await denied("qa_update_bug_status",{id:b.id,status:"VERIFIED",retestResultId:wrongLinked.resultId})
+  const newer=(await call("qa_automation_start",{plan:{...plan,revision:"candidate-v2"}})).data
+  const retest=await call("qa_automation_step",{runId:newer.id,index:0})
+  assert.equal(retest.candidateStatus,400)
+  assert.equal(retest.data.summary.status,"PASSED")
+  const accepted=(await call("qa_automation_import",{runId:newer.id,caseId:tc.id,releaseId:release.id})).data
+  assert.equal(accepted.resultStatus,"PASSED")
+  assert.equal((await call("qa_update_bug_status",{id:b.id,status:"VERIFIED",retestResultId:accepted.resultId})).data.status,"VERIFIED")
+  const ws=(await rest("/api/qa",{cookie:ownerCookie})).data
+  assert.equal(ws.results.find(r=>r.id===accepted.resultId).request_id,newer.id)
+  assert.deepEqual((await rest("/api/accounts",{cookie:ownerCookie})).data.accounts,initialAccounts)
+})
+
+test("AGENT-07: learner revokes external access in UI REST API and SDK can no longer read", async () => {
   const revoked = await rest("/api/qa", { cookie: ownerCookie, body: { action: "agent.revoke_all" } })
   assert.ok(revoked.data.revoked > 0)
   const result = await agent.callTool({ name: "qa_workspace", arguments: {} }).catch(() => null)

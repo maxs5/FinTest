@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto"
 import {
   LabError,
   type Database,
@@ -23,10 +24,12 @@ import {
 const entity = "candidate_automation_v1"
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const runLimit = 60
+export type AutomationTransport = "HTTP" | "MCP"
 type Start = {
   requestId: string
   plan: AutomationPlan
   build: ReturnType<typeof buildIdentity>
+  transport?: AutomationTransport
 }
 type StepEvidence = {
   requestId: string
@@ -34,14 +37,34 @@ type StepEvidence = {
   status: number
   data: Row
   assertions: AssertionResult[]
+  transport?: AutomationTransport
 }
-type Run = {
+export type Run = {
   id: string
   createdAt: string
   plan: AutomationPlan
   build: ReturnType<typeof buildIdentity>
+  originTransport: AutomationTransport
   steps: StepEvidence[]
   summary: ReturnType<typeof summarizeAutomation>
+}
+export function serverAutomationHash(
+  report: Run,
+  caseId: string,
+  release: unknown,
+) {
+  return createHash("sha256")
+    .update(
+      JSON.stringify({
+        type: "server-automation-v1",
+        runId: report.id,
+        caseId,
+        release,
+        summary: report.summary,
+        steps: report.steps,
+      }),
+    )
+    .digest("hex")
 }
 function validId(value: unknown) {
   if (typeof value !== "string" || !uuid.test(value))
@@ -52,7 +75,11 @@ function strict(input: Row, allowed: string[]) {
   if (Object.keys(input).some((k) => !allowed.includes(k)))
     throw new LabError(400, "INVALID_AUTOMATION_INPUT")
 }
-async function readRun(tx: Queryable, user: string, id: string): Promise<Run> {
+export async function readCustomAutomationRun(
+  tx: Queryable,
+  user: string,
+  id: string,
+): Promise<Run> {
   const start = await tx.query<{
     metadata: Start
     created_at: string
@@ -66,12 +93,16 @@ async function readRun(tx: Queryable, user: string, id: string): Promise<Run> {
     [user, entity, id],
   )
   const record = start.rows[0].metadata,
-    steps = rows.map((r) => r.metadata)
+    steps = rows.map((r) => ({
+      ...r.metadata,
+      transport: r.metadata.transport ?? "HTTP" as const,
+    }))
   return {
     id,
     createdAt: start.rows[0].created_at,
     plan: record.plan,
     build: record.build,
+    originTransport: record.transport ?? "HTTP",
     steps,
     summary: summarizeAutomation(steps, record.plan.steps.length),
   }
@@ -138,7 +169,12 @@ export function createCustomAutomationService(db: Database) {
       })),
     }
   }
-  async function start(user: string, input: Row, requestId: string) {
+  async function start(
+    user: string,
+    input: Row,
+    requestId: string,
+    transport: AutomationTransport = "HTTP",
+  ) {
     strict(input, ["action", "plan"])
     let plan: AutomationPlan
     try {
@@ -159,15 +195,28 @@ export function createCustomAutomationService(db: Database) {
       )
       if (count.rows[0].n >= runLimit)
         throw new LabError(409, "AUTOMATION_RUN_LIMIT")
-      const metadata: Start = { requestId, plan, build: buildIdentity() }
+      const metadata: Start = {
+        requestId,
+        plan,
+        build: buildIdentity(),
+        transport,
+      }
       await tx.query(
         "INSERT INTO audit_log(user_id,action,entity_type,entity_id,metadata) VALUES($1,'CANDIDATE_AUTO_START',$2,$3,$4::jsonb)",
         [user, entity, requestId, JSON.stringify(metadata)],
       )
-      return { status: 201, data: await readRun(tx, user, requestId) }
+      return {
+        status: 201,
+        data: await readCustomAutomationRun(tx, user, requestId),
+      }
     })
   }
-  async function step(user: string, input: Row, requestId: string) {
+  async function step(
+    user: string,
+    input: Row,
+    requestId: string,
+    transport: AutomationTransport = "HTTP",
+  ) {
     strict(input, ["action", "runId", "index"])
     const id = validId(input.runId)
     if (
@@ -184,7 +233,7 @@ export function createCustomAutomationService(db: Database) {
         [user],
       )
       if (!active.rows.length) throw new LabError(401, "UNAUTHENTICATED")
-      const run = await readRun(tx, user, id)
+      const run = await readCustomAutomationRun(tx, user, id)
       if (index !== run.steps.length || index >= run.plan.steps.length)
         throw new LabError(409, "AUTOMATION_STEP_ORDER")
       const build = buildIdentity()
@@ -207,6 +256,7 @@ export function createCustomAutomationService(db: Database) {
         status: actual.status,
         data: actual.data,
         assertions,
+        transport,
       }
       await tx.query(
         "INSERT INTO audit_log(user_id,action,entity_type,entity_id,metadata) VALUES($1,'CANDIDATE_AUTO_STEP',$2,$3,$4::jsonb)",
@@ -225,7 +275,7 @@ export function createCustomAutomationService(db: Database) {
     })
   }
   async function get(user: string, id: string) {
-    return readRun(db, user, validId(id))
+    return readCustomAutomationRun(db, user, validId(id))
   }
   return { overview, start, step, get }
 }

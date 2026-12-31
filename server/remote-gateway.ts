@@ -13,6 +13,13 @@ import { z } from "zod"
 import { createOAuthProvider } from "./oauth-provider.ts"
 import { createQaService } from "./qa-service.ts"
 import { releaseReadiness, releaseEnvironments } from "./release-readiness.ts"
+import { createCustomAutomationService } from "./custom-automation-service.ts"
+import { automationPlanMcpSchema } from "../shared/custom-automation-mcp.ts"
+import {
+  candidateOperations,
+  candidateRequirements,
+} from "../shared/blind-candidate-contract.ts"
+import { candidateRevisions } from "../shared/candidate-revisions.ts"
 import { createPracticeService } from "./practice-service.ts"
 import { readTrace } from "./trace-service.ts"
 import { runConsistencyChecks } from "./consistency-service.ts"
@@ -43,6 +50,7 @@ const reportSchema = z.object({
 function makeRemoteServer(db: Database, user: string, scopes: string[]) {
   const service = createQaService(db),
     practice = createPracticeService(db),
+    automation = createCustomAutomationService(db),
     server = new McpServer({ name: "fintest-qa-remote", version: "0.4.0" })
   const result = (data: Record<string, unknown>) => ({
     content: [{ type: "text" as const, text: JSON.stringify(data, null, 2) }],
@@ -113,7 +121,7 @@ function makeRemoteServer(db: Database, user: string, scopes: string[]) {
       environment: "qa",
       scopes,
       automation:
-        "Run scoped consistency checks and isolated candidate requests. Execute disposable full suites locally/CI and import actual report; no hosted regression runner.",
+        "Run scoped consistency checks, custom automation plans and isolated candidate requests. Remote plan steps use MCP contract-equivalent statuses, not separate HTTP requests or browser tests. Execute disposable full suites locally/CI.",
     }),
   )
   tool("qa_read_contract", "Read the OpenAPI contract", {}, async () => ({
@@ -190,6 +198,74 @@ function makeRemoteServer(db: Database, user: string, scopes: string[]) {
     "Submit a linked manual result and optional bug; not an automatic pass",
     { taskKey, resultId: id, bugId: id.optional() },
     (args) => practiceAction("submit", args),
+    true,
+  )
+  tool(
+    "qa_candidate_requirements",
+    "Read public candidate requirements and operation templates, without answer key or defect list.",
+    {},
+    async () => ({
+      data: {
+        revisions: candidateRevisions,
+        requirements: candidateRequirements,
+        templates: candidateOperations,
+      },
+    }),
+  )
+  tool(
+    "qa_automation_list",
+    "List own custom automated scenarios and results.",
+    {},
+    async () => ({ data: await automation.overview(user) }),
+  )
+  tool(
+    "qa_automation_read",
+    "Read an owned automation report, actual observations, assertions, revision and per-step transport.",
+    { runId: id },
+    async (a) => ({ data: await automation.get(user, String(a.runId)) }),
+  )
+  tool(
+    "qa_automation_start",
+    "Start an immutable validated plan with fresh isolated fictional data. Does not change the bank.",
+    { plan: automationPlanMcpSchema },
+    async (a) => {
+      const requestId = randomUUID()
+      const r = await automation.start(
+        user,
+        { action: "start", plan: a.plan },
+        requestId,
+        "MCP",
+      )
+      return { data: r.data, requestId }
+    },
+    true,
+  )
+  tool(
+    "qa_automation_step",
+    "Execute exactly the next step in an owned plan and record observations. candidateStatus is engine HTTP-equivalent, not observed network HTTP; UI checks are skipped.",
+    { runId: id, index: z.number().int().min(0).max(7) },
+    async (a) => {
+      const requestId = randomUUID()
+      const r = await automation.step(
+        user,
+        { action: "step", ...a },
+        requestId,
+        "MCP",
+      )
+      return {
+        data: r.data,
+        candidateStatus: r.status,
+        transport: "MCP",
+        requestId,
+      }
+    },
+    true,
+  )
+  tool(
+    "qa_automation_import",
+    "Link a completed owned server-recorded report to a case and optional release. Status is derived from evidence, not supplied. Partial is BLOCKED.",
+    { runId: id, caseId: id, releaseId: id.optional() },
+    (a) => write("automation.import", a),
     true,
   )
   tool(

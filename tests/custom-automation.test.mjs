@@ -8,7 +8,7 @@ let pg,server,base,alice,bob
 before(async()=>{
   pg=await openLocalDatabase()
   const db={query:(sql,params)=>pg.query(sql,params),transaction:fn=>pg.transaction(fn)}
-  const routes=new Map(["auth","automation","candidate","accounts","trace","logs"].map(n=>["/api/"+n,makeHandler(n,db,false)]))
+  const routes=new Map(["auth","automation","candidate","accounts","trace","logs","qa"].map(n=>["/api/"+n,makeHandler(n,db,false)]))
   server=createServer((req,res)=>void routes.get(new URL(req.url,"http://local").pathname)(req,res))
   await new Promise(r=>server.listen(0,"127.0.0.1",r));base="http://127.0.0.1:"+server.address().port
   alice=await signup("auto-a");bob=await signup("auto-b")
@@ -83,4 +83,32 @@ test("AUTO-OUTCOMES: failed assertions stay failed, browser-only assertion skipp
   assert.equal(partial.body.data.summary.skipped,1)
   assert.ok(!JSON.stringify(partial.body).includes("BL-01"))
   assert.equal(parseAutomationPlan(p).schemaVersion,1)
+})
+
+test("AUTO-LINK: import actual server summary, partial blocked, idempotency and ownership",async()=>{
+  const qa=(body,cookie=alice)=>req("/api/qa",cookie,body)
+  const createCase=async(cookie,name)=>{
+    const req=(await qa({action:"requirement.create",title:name,specification:"Own test requirement"},cookie)).body.data
+    return (await qa({action:"case.create",requirementId:req.id,title:name,steps:"Run plan",expected:"Contract",priority:"HIGH"},cookie)).body.data
+  }
+  const tc=await createCase(alice,"Own case"),other=await createCase(bob,"Other case")
+  const p=plan("candidate-v2")
+  p.steps=p.steps.slice(0,1);p.steps[0].assertions.push(assertion("ui.eur","EUR 987.66"))
+  const started=(await auto({action:"start",plan:p})).body.data
+  const input={action:"automation.import",runId:started.id,caseId:tc.id}
+  assert.equal((await qa(input)).status,409)
+  const finished=await auto({action:"step",runId:started.id,index:0})
+  assert.equal(finished.body.data.summary.status,"PARTIAL")
+  assert.equal((await qa({...input,status:"PASSED"})).status,400)
+  assert.equal((await qa({...input,caseId:other.id},bob)).status,404)
+  const attached=await qa(input)
+  assert.equal(attached.status,200);assert.equal(attached.body.data.resultStatus,"BLOCKED")
+  assert.equal(attached.body.data.source,"IMPORTED")
+  assert.equal((await qa(input)).body.data.replayed,true)
+  assert.equal((await qa({...input,caseId:(await createCase(alice,"Other own case")).id})).status,409)
+  const ws=(await qa(undefined)).body.data
+  const result=ws.results.find(r=>r.id===attached.body.data.resultId)
+  assert.equal(result.request_id,started.id)
+  assert.equal(JSON.parse(result.evidence).source,"SERVER_RECORDED_AUTOMATION")
+  assert.equal((await qa({action:"report.import",report:{runId:started.id,suite:"regression",environment:"local-disposable-pglite",checks:[{name:"x",status:"passed"}]}})).status,409)
 })

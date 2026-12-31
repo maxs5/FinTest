@@ -22,6 +22,7 @@ import {
 } from "../../../shared/custom-automation"
 import { api } from "./client"
 import { TraceLink } from "./TraceLink"
+import { AutomationAttach } from "./AutomationAttach"
 
 type AssertionDraft = {
   path: string
@@ -42,11 +43,13 @@ type StepResult = {
   requestId: string
   index: number
   status: number
+  transport?: "HTTP" | "MCP"
   data: unknown
   assertions: AssertionResult[]
 }
 type Run = {
   id: string
+  originTransport?: "HTTP" | "MCP"
   plan: AutomationPlan
   build: {
     environment: string
@@ -602,8 +605,9 @@ export function CustomAutomation() {
               className="border border-line rounded-lg p-3"
             >
               <summary className="cursor-pointer">
-                {tr("Step")} {s.index + 1} · HTTP {s.status} ·{" "}
-                {run.plan.revision}
+                {tr("Step")} {s.index + 1} ·{" "}
+                {s.transport === "MCP" ? "MCP / candidate status" : "HTTP"}{" "}
+                {s.status} · {run.plan.revision}
               </summary>
               <p className="mt-2 text-xs break-all">
                 {s.requestId} <TraceLink requestId={s.requestId} />
@@ -655,6 +659,9 @@ export function CustomAutomation() {
             </a>
           </div>
         </Card>
+      )}
+      {run && run.summary.status !== "IN_PROGRESS" && (
+        <AutomationAttach key={run.id} runId={run.id} />
       )}
       <Card className="p-4">
         <h2 className="font-semibold">{tr("Run history")}</h2>

@@ -2,6 +2,9 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js"
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js"
 import { z } from "zod"
+import { automationPlanMcpSchema } from "../shared/custom-automation-mcp.ts"
+import { candidateRevisions } from "../shared/candidate-revisions.ts"
+import { candidateRequirements,candidateOperations } from "../shared/blind-candidate-contract.ts"
 import { readFile } from "node:fs/promises"
 import { execFile } from "node:child_process"
 import { promisify } from "node:util"
@@ -31,7 +34,7 @@ async function call(path,body,auth=true,acceptCandidateError=false){
   if(auth&&!cookie)throw new Error("Use qa_sign_in first with synthetic .test credentials")
   const r=await fetch(base+path,{method:body===undefined?"GET":"POST",redirect:"error",signal:AbortSignal.timeout(20000),headers:{...(body===undefined?{}:{"Content-Type":"application/json"}),...(auth&&cookie?{Cookie:cookie}:{})},...(body===undefined?{}:{body:JSON.stringify(body)})})
   const payload=await r.json()
-  if(!r.ok&&!(acceptCandidateError&&[400,409].includes(r.status)&&payload.data))throw new Error(r.status+" "+(payload.error??"REQUEST_FAILED")+" · "+(payload.meta?.requestId??""))
+  if(!r.ok&&!(acceptCandidateError&&([400,409].includes(r.status)&&payload.data||[400,403,404,409].includes(r.status)&&payload.data?.step?.requestId===r.headers.get("x-request-id"))))throw new Error(r.status+" "+(payload.error??"REQUEST_FAILED")+" · "+(payload.meta?.requestId??""))
   return {payload,status:r.status,session:r.headers.get("set-cookie")?.split(";")[0]}
 }
 const write=async(action,args)=>(await call("/api/qa",{action,...args})).payload
@@ -59,6 +62,16 @@ tool("qa_candidate_request","Execute one isolated candidate request. Returns act
   return {httpStatus:r.status,...r.payload}
 })
 tool("qa_submit_ticket","Submit real linked manual result and optional bug. Submission is not an automatic pass.",{taskKey,resultId:id,bugId:id.optional()},async a=>(await call("/api/practice",{action:"submit",...a})).payload)
+tool("qa_candidate_requirements","Public requirements and operation templates, no defect answer key.",{},async()=>({data:{revisions:candidateRevisions,requirements:candidateRequirements,templates:candidateOperations}}),true)
+tool("qa_automation_list","List owned custom automation runs.",{},async()=>(await call("/api/automation")).payload,true)
+tool("qa_automation_read","Read owned actual report and stored observations.",{runId:id},async a=>(await call("/api/automation?runId="+encodeURIComponent(a.runId))).payload,true)
+tool("qa_automation_start","Start immutable validated plan in an isolated fictional fixture.",{plan:automationPlanMcpSchema},async a=>(await call("/api/automation",{action:"start",...a})).payload)
+tool("qa_automation_step","Execute next step via real local HTTP, record actual status and assertions. UI assertions skip.",{runId:id,index:z.number().int().min(0).max(7)},async a=>{
+  const r=await call("/api/automation",{action:"step",...a},true,true)
+  if(!r.payload.data?.step||r.payload.data.step.status!==r.status)throw new Error("No observed step evidence")
+  return {httpStatus:r.status,...r.payload}
+})
+tool("qa_automation_import","Link completed own server-recorded report to case/release; status derived from evidence.",{runId:id,caseId:id,releaseId:id.optional()},a=>write("automation.import",a))
 tool("qa_release_readiness","Read-only coverage and risk review for an explicit release, declared environment and owned requirement IDs. Not deployment approval.",{releaseId:id,environment:z.enum(["LOCAL","QA","STAGE"]),requirementIds:z.array(id).min(1).max(60)},async a=>{
   const query=new URLSearchParams({report:"release-readiness",releaseId:a.releaseId,environment:a.environment});for(const id of a.requirementIds)query.append("requirementId",id)
   return (await call("/api/qa?"+query)).payload

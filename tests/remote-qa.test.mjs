@@ -143,6 +143,11 @@ test("REMOTE-01: resource discovery, exact DCR redirect allowlist, PKCE and one-
     assert.ok(!tools.tools.some(t=>t.name==="qa_run_automated"))
     const ws=await agent.callTool({name:"qa_workspace",arguments:{}});assert.equal(ws.isError??false,false)
     const denied=await agent.callTool({name:"qa_create_requirement",arguments:{title:"No",specification:"Read only"}});assert.equal(denied.isError,true)
+    const read=await agent.callTool({name:"qa_automation_list",arguments:{}});assert.equal(read.isError??false,false)
+    const contract=await agent.callTool({name:"qa_candidate_requirements",arguments:{}});assert.equal(contract.isError??false,false);assert.ok(!JSON.stringify(contract.structuredContent).includes("BL-01"))
+    const plan={schemaVersion:1,name:"Read only prohibited",revision:"candidate-v1",steps:[{input:{operation:"transfer",amount:"10",idempotencyKey:"a"},assertions:[{path:"status",operator:"eq",expected:201}]}]}
+    for(const [name,args] of [["qa_automation_start",{plan}],["qa_automation_step",{runId:randomUUID(),index:0}],["qa_automation_import",{runId:randomUUID(),caseId:randomUUID()}]])assert.equal((await agent.callTool({name,arguments:args})).isError,true)
+
   }finally{await agent.close()}
 })
 test("REMOTE-02: granted write scope modifies only its learner; revoke and refresh rotation",async()=>{

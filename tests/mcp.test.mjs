@@ -114,3 +114,26 @@ test("MCP-05: local agent reads scoped release readiness through the same REST A
  const listed=(await client.listTools()).tools.find(t=>t.name==="qa_release_readiness")
  assert.equal(listed.annotations.readOnlyHint,true)
 })
+
+test("MCP-06: local agent executes custom plan through actual HTTP and imports stored evidence",async()=>{
+ await call("qa_sign_in",{action:"register",email:"mcp-custom@example.test",password,name:"Custom learner"})
+ const contract=(await call("qa_candidate_requirements")).data
+ assert.ok(contract.revisions.includes("candidate-v2"))
+ const req=(await call("qa_create_requirement",{title:"Transfer contract",specification:"Execute authored plan"})).data
+ const tc=(await call("qa_create_case",{requirementId:req.id,title:"API scenario",steps:"Run plan",expected:"Follow contract",priority:"HIGH"})).data
+ const plan={schemaVersion:1,name:"Local MCP plan",revision:"candidate-v2",steps:[{input:{operation:"transfer",amount:"12.34",idempotencyKey:"ok"},assertions:[{path:"status",operator:"eq",expected:201}]},{input:{operation:"transfer",amount:"-1",idempotencyKey:"bad"},assertions:[{path:"status",operator:"eq",expected:400}]}]}
+ const started=(await call("qa_automation_start",{plan})).data
+ const a=await call("qa_automation_step",{runId:started.id,index:0})
+ assert.equal(a.httpStatus,201);assert.equal(a.data.step.transport,"HTTP")
+ const b=await call("qa_automation_step",{runId:started.id,index:1})
+ assert.equal(b.httpStatus,400);assert.equal(b.data.summary.status,"PASSED")
+ const report=(await call("qa_automation_read",{runId:started.id})).data
+ assert.equal(report.steps.length,2)
+ assert.equal((await call("qa_read_trace",{requestId:b.data.step.requestId})).data.evidenceStatus,"FOUND")
+ const imported=(await call("qa_automation_import",{runId:started.id,caseId:tc.id})).data
+ assert.equal(imported.resultStatus,"PASSED")
+ const workspace=(await call("qa_workspace")).data
+ assert.equal(workspace.results.find(r=>r.id===imported.resultId).request_id,started.id)
+ await call("qa_sign_in",{action:"login",email:"mcp-other@example.test",password})
+ assert.equal((await client.callTool({name:"qa_automation_read",arguments:{runId:started.id}})).isError,true)
+})
