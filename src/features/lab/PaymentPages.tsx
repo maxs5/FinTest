@@ -532,6 +532,30 @@ export function AgentQA() {
         </Card>
       </div>
       <Card className="p-5">
+        <h2 className="font-semibold">{tr("Apache Kafka: local practice")}</h2>
+        <p className="mt-2 text-sm">
+          {tr(
+            "Use a real local Kafka broker to test event delivery, duplicate processing, retries, dead-letter topics, redrive and committed offsets. The cloud bank still uses PostgreSQL outbox.",
+          )}
+        </p>
+        <code className="mt-3 block text-sm">
+          pnpm --silent qa:agent run kafka
+        </code>
+        <p className="mt-2 text-sm text-muted">
+          {tr(
+            "Requires a local Apache Kafka broker. The report contains actual topic and partition offsets and request IDs. No broker is started by the website.",
+          )}
+        </p>
+        <a
+          className="mt-2 block text-sm underline"
+          href="https://github.com/maxs5/FinTest/blob/feat/fin-test-kafka-lab/docs/kafka-lab.md"
+          target="_blank"
+          rel="noreferrer"
+        >
+          {tr("Kafka lab setup and exercises")}
+        </a>
+      </Card>
+      <Card className="p-5">
         <h2 className="font-semibold">
           {tr("Controlled incident: lost payment response")}
         </h2>

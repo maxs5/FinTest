@@ -25,7 +25,7 @@ const taskKey = z.string().regex(/^[A-Z]+-[0-9]{3}$/)
 const severity = z.enum(["LOW", "MEDIUM", "HIGH", "CRITICAL"])
 const reportSchema = z.object({
   runId: id,
-  suite: z.enum(["regression", "browser", "mcp"]),
+  suite: z.enum(["regression", "browser", "mcp", "kafka"]),
   environment: z.literal("local-disposable-pglite"),
   checks: z
     .array(

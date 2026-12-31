@@ -704,3 +704,12 @@ test("CHECKS-01: real scoped ledger, FX, payment and event checks, empty categor
  assert.equal((await request("/api/qa-checks?userId=x",{cookie:p})).status,400)
  assert.equal((await post("/api/qa-checks",p,{})).status,405)
 })
+
+test("QA-KAFKA: imported Kafka results stay supplied evidence, scoped and idempotent",async()=>{
+  const report={runId:"eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee",suite:"kafka",environment:"local-disposable-pglite",checks:[{name:"KAFKA fixture: offset",status:"passed"}]}
+  const res=await qa("report.import",{report})
+  assert.equal(res.status,200);assert.equal(res.body.data.source,"IMPORTED")
+  assert.equal((await qa("report.import",{report})).body.data.replayed,true)
+  assert.equal((await workspace()).results.filter(r=>r.run_id===res.body.data.id).length,1)
+  assert.ok(!(await workspace(otherQa.cookie)).runs.some(r=>r.id===res.body.data.id))
+})

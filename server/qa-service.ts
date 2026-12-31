@@ -301,7 +301,12 @@ export function createQaService(db: Database) {
           case "report.import": {
             const report = record(body.report),
               runId = id(report.runId),
-              suite = choice(report.suite, ["regression", "browser", "mcp"])
+              suite = choice(report.suite, [
+                "regression",
+                "browser",
+                "mcp",
+                "kafka",
+              ])
             if (
               report.environment !== "local-disposable-pglite" ||
               !Array.isArray(report.checks) ||

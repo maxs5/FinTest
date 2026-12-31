@@ -226,6 +226,12 @@ export const ruUi: Record<string, string> = {
   "Checking availability…": "Проверка доступности…",
   "Fault injection is available only in the local lab. It is disabled in hosted environments.":
     "Внедрение сбоев доступно только локально. В облаке отключено.",
+  "Apache Kafka: local practice": "Apache Kafka: локальная практика",
+  "Use a real local Kafka broker to test event delivery, duplicate processing, retries, dead-letter topics, redrive and committed offsets. The cloud bank still uses PostgreSQL outbox.":
+    "Используйте настоящий локальный брокер Kafka для проверки доставки событий, дублей, повторных попыток, DLQ, возврата в обработку и фиксации offsets. Облачный банк по-прежнему использует PostgreSQL outbox.",
+  "Requires a local Apache Kafka broker. The report contains actual topic and partition offsets and request IDs. No broker is started by the website.":
+    "Нужен локальный брокер Apache Kafka. Отчёт содержит реальные offsets топиков и разделов, а также ID запросов. Сайт не запускает брокер.",
+  "Kafka lab setup and exercises": "Настройка Kafka и практические задания",
   "Connect an AI agent (MCP)": "Подключить ИИ-агента (MCP)",
   "Verified remote resource metadata:":
     "Проверенные метаданные удалённого ресурса:",

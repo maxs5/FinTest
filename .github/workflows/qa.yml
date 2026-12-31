@@ -21,6 +21,7 @@ jobs:
       - run: corepack enable
       - run: pnpm install --frozen-lockfile --ignore-scripts
       - run: pnpm test:standards
+      - run: pnpm test:kafka-guard
       - run: pnpm build
       - name: Run agent-readable regression
         run: node scripts/qa-agent.mjs run regression > qa-report.json
@@ -47,4 +48,35 @@ jobs:
           path: |
             test-results/
             qa-browser-report.json
+          if-no-files-found: ignore
+  kafka-lab:
+    if: github.event_name == 'workflow_dispatch' || startsWith(github.ref_name, 'feat/fin-test-kafka-')
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - run: corepack enable
+      - run: pnpm install --frozen-lockfile --ignore-scripts
+      - name: Get pinned Apache Kafka
+        shell: bash
+        run: |
+          curl --fail --location --max-time 120 -o kafka.tgz https://archive.apache.org/dist/kafka/4.4.0/kafka_2.13-4.4.0.tgz
+          echo "f5ceba8a265ab6bb2d68362b1f6859a95e15d60ef92ba83b43fdf065b557dc18e98d6383c15b9977320e25b3a2c8b6f11decb17b0fa6c0f163423793a0eb95cb  kafka.tgz" | sha512sum -c -
+          tar -xzf kafka.tgz -C "$RUNNER_TEMP"
+          rm kafka.tgz
+          echo "KAFKA_HOME=$RUNNER_TEMP/kafka_2.13-4.4.0" >> "$GITHUB_ENV"
+      - name: Run actual Kafka integration
+        run: bash scripts/kafka/run-local.sh > qa-kafka-report.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: qa-kafka-report
+          path: qa-kafka-report.json
           if-no-files-found: ignore

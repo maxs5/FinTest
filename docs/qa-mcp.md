@@ -67,10 +67,10 @@ pnpm exec playwright install chromium
 pnpm --silent qa:agent run browser
 ```
 
-Локальный инструмент qa_read_trace(requestId) — read-only scoped evidence, тот же backend, что и Request trace. Клиент не получает чужие записи и не выдаёт заявленный QA результат за независимую проверку. Remote MCP остаётся выключенным, пока не подтверждена конфигурация клиента.
+Локальный инструмент qa_read_trace(requestId) — read-only scoped evidence, тот же backend, что и Request trace. Клиент не получает чужие записи и не выдаёт заявленный QA результат за независимую проверку. Облачный Remote MCP включён; протокол проверен тестовым SDK-клиентом. Пользовательское AI-подключение требует согласия.
 
 ### Агент выполняет практическую задачу
-После подключения к локальному стенду: `qa_list_practice` → `qa_start_ticket` → `qa_candidate_request` (если SANDBOX) → `qa_read_trace` → `qa_create_requirement`, `qa_create_case`, `qa_create_run`, `qa_record_result`, `qa_create_bug` → `qa_submit_ticket`. Использовать фактические request ID, HTTP статус и тело; передача не означает автоматический зачёт. Запросы ограничены учебным изолированным кандидатом. `qa_run_consistency` выполняет реальные SQL-проверки своих банковских данных без изменений. Локальный MCP не требует платного API; запуск внешней модели зависит от выбранного клиентского приложения. Hosted remote MCP остаётся выключен до отдельной проверки.
+После подключения к локальному стенду: `qa_list_practice` → `qa_start_ticket` → `qa_candidate_request` (если SANDBOX) → `qa_read_trace` → `qa_create_requirement`, `qa_create_case`, `qa_create_run`, `qa_record_result`, `qa_create_bug` → `qa_submit_ticket`. Использовать фактические request ID, HTTP статус и тело; передача не означает автоматический зачёт. Запросы ограничены учебным изолированным кандидатом. `qa_run_consistency` выполняет реальные SQL-проверки своих банковских данных без изменений. Локальный MCP не требует платного API; запуск внешней модели зависит от выбранного клиентского приложения. Hosted remote MCP проверен отдельным SDK-тестом. Для Kafka см. [локальную практику](kafka-lab.md): qa_run_automated с suite=kafka запускается только в локальной среде с настоящим брокером.
 
 
 ## 6. Remote MCP: внешний клиент без отдельного платного API

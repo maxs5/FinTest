@@ -30,15 +30,17 @@
     "test:remote": "node --experimental-transform-types --test tests/remote-qa.test.mjs",
     "check:size": "node scripts/check-code-size.mjs",
     "test:standards": "node --experimental-transform-types --test tests/code-size.test.mjs tests/i18n.test.mjs",
-    "test:runtime": "node --test tests/emitted-runtime.test.mjs"
+    "test:runtime": "node --test tests/emitted-runtime.test.mjs",
+    "lab:kafka": "node --experimental-transform-types scripts/kafka-lab.mjs",
+    "test:kafka-guard": "node --experimental-transform-types --test tests/kafka-guard.test.mjs"
   },
   "dependencies": {
+    "@modelcontextprotocol/sdk": "1.32.3",
     "@neondatabase/serverless": "1.1.0",
     "express": "5.2.1",
     "lucide-react": "^1.52.0",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
-    "@modelcontextprotocol/sdk": "1.32.3",
     "zod": "4.6.7"
   },
   "devDependencies": {
@@ -52,6 +54,7 @@
     "@types/react-dom": "^19.0.0",
     "@vitejs/plugin-react": "^6.0.0",
     "eslint": "9.39.5",
+    "kafkajs": "2.2.4",
     "oxfmt": "^0.2.0",
     "tailwindcss": "^4.0.0",
     "typescript": "^5.7.0",

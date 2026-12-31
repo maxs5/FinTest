@@ -35,7 +35,7 @@ async function call(path,body,auth=true,acceptCandidateError=false){
   return {payload,status:r.status,session:r.headers.get("set-cookie")?.split(";")[0]}
 }
 const write=async(action,args)=>(await call("/api/qa",{action,...args})).payload
-tool("qa_capabilities","List safe local FinTest capabilities and supported automated suites",{},async()=>({workspaceTarget:"local-only",environment:"local-disposable",base,authentication:"synthetic .test learner",suites:["regression","browser"],guardrails:["No production","No arbitrary URL, shell, SQL or secrets","Imported reports labelled as supplied evidence","Human reviews merge and deploy"]}),true)
+tool("qa_capabilities","List safe local FinTest capabilities and supported automated suites",{},async()=>({workspaceTarget:"local-only",environment:"local-disposable",base,authentication:"synthetic .test learner",suites:["regression","browser","kafka"],guardrails:["No production","No arbitrary URL, shell, SQL or secrets","Imported reports labelled as supplied evidence","Human reviews merge and deploy"]}),true)
 tool("qa_read_contract","Read current OpenAPI contract from this checkout",{},async()=>({openapi:JSON.parse(await readFile(new URL("../public/openapi.json",import.meta.url),"utf8"))}),true)
 tool("qa_sign_in","Register or log into an existing synthetic learner workspace. Never use real credentials.",{action:z.enum(["login","register"]),email:z.string().regex(/^[a-z0-9._+-]+@[a-z0-9.-]+\.test$/i).max(120),password:z.string().min(8).max(128),name:z.string().max(60).optional()},async(args)=>{
   if(activeRun||authenticating)throw new Error("Wait for the current agent operation")
@@ -68,14 +68,14 @@ tool("qa_create_run","Create a manual test run",{title:short,environment:z.enum(
 tool("qa_record_result","Record a manual result, including concrete evidence; no duplicate case in a run",{runId:id,caseId:id,status:outcomes,evidence:z.string().max(2000).optional(),requestId:id.optional()},a=>write("result.record",a))
 tool("qa_create_bug","Create bug from a failed run result",{resultId:id,title:short,steps:long,expected:long,actual:long,severity},a=>write("bug.create",a))
 tool("qa_update_bug_status","Move a defect through triage. VERIFIED requires a later PASSED result for the same case.",{id,status:z.enum(["OPEN","IN_PROGRESS","FIXED","VERIFIED"]),retestResultId:id.optional()},a=>write("bug.status",a))
-tool("qa_run_automated","Run one implemented local suite and import its actual JSON evidence into the current learner workspace. Browser requires built app and Chromium.",{suite:z.enum(["regression","browser"]),releaseId:id.optional()},async({suite,releaseId})=>{
+tool("qa_run_automated","Run one implemented local suite and import its actual JSON evidence into the current learner workspace. Browser requires built app and Chromium. Kafka requires a running loopback broker.",{suite:z.enum(["regression","browser","kafka"]),releaseId:id.optional()},async({suite,releaseId})=>{
   if(activeRun||authenticating)throw new Error("A suite or authentication is already running")
   activeRun=true
   const sessionAtStart=cookie
   try{
     await call("/api/qa")
     let stdout
-    const env={PATH:process.env.PATH??"",HOME:process.env.HOME??"",TZ:"UTC",NODE_NO_WARNINGS:"1",...(process.env.PLAYWRIGHT_BROWSERS_PATH?{PLAYWRIGHT_BROWSERS_PATH:process.env.PLAYWRIGHT_BROWSERS_PATH}:{}),...(process.env.FINTEST_CHROMIUM_PATH?{FINTEST_CHROMIUM_PATH:process.env.FINTEST_CHROMIUM_PATH}:{})}
+    const env={PATH:process.env.PATH??"",HOME:process.env.HOME??"",TZ:"UTC",NODE_NO_WARNINGS:"1",...(process.env.PLAYWRIGHT_BROWSERS_PATH?{PLAYWRIGHT_BROWSERS_PATH:process.env.PLAYWRIGHT_BROWSERS_PATH}:{}),...(process.env.FINTEST_CHROMIUM_PATH?{FINTEST_CHROMIUM_PATH:process.env.FINTEST_CHROMIUM_PATH}:{}),...(suite==="kafka"&&process.env.FINTEST_KAFKA_BROKER?{FINTEST_KAFKA_BROKER:process.env.FINTEST_KAFKA_BROKER}:{})}
     try{({stdout}=await exec(process.execPath,["scripts/qa-agent.mjs","run",suite],{cwd:root,env,timeout:160000,maxBuffer:4*1024*1024}))}
     catch(e){stdout=e.stdout}
     let report
