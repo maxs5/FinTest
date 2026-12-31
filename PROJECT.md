@@ -3,6 +3,9 @@
 ## Цель
 Бесплатный закрытый тренажёр цифрового банка и работы QA-команды для владельца и небольшой группы учеников/коллег. Синтетические данные, без реальных денег. Основная задача — практика ручного тестирования, API, SQL, UI, логов, безопасности, CI/CD, автотестов и AI-агентов.
 
+## Язык интерфейса
+RU / EN: переключатель на экране входа и в верхней панели, выбор хранится в localStorage. Все активные разделы и каталог QA-заданий получают русские подписи из единого слоя i18n; API-коды, HTTP-методы, SQL, идентификаторы и пользовательская документация не переводятся и не изменяются. Язык документа обновляется, переключение не перезагружает приложение.
+
 ## Как устроена система
 Модульный монолит: React 19 + TypeScript + Vite + Tailwind → REST/MCP → сервисы Node.js/TypeScript → PostgreSQL (локально PGlite, облако — отдельная Neon QA DB). GitHub хранит код, Vercel выполняет сборку и размещает QA-стенд. Не использовать платные тарифы или API.
 
@@ -57,7 +60,8 @@ pnpm --silent qa:agent run browser
 `pnpm check` выполняет лимит 1500 строк, typecheck, formatting, lint. `pnpm qa:mcp` — локальное подключение совместимого AI-клиента. Отчёты автоматизации публикуются в CI, импортированные отчёты помечаются как предоставленные evidence. Автономная оркестрация моделей и облачный runner ещё не реализованы.
 
 ## Проверенный статус
-Ветка SQL Lab: read-only snapshot и браузерный SQL движок, без новой миграции. 64 локальные проверки прошли (45 API/SQL, 5 Playwright, 8 remote/migration, 2 MCP, 1 persistence, 2 standards, 1 runtime), сборка успешна; cloud rollout проверяется отдельно.
+Ветка i18n: локализация RU/EN, переключение и сохранение выбора. 66 локальных проверок прошли (45 API/SQL, 6 Playwright, 8 remote/migration, 2 MCP, 1 persistence, 3 standards/i18n, 1 runtime), сборка успешна. Миграции не требуются. Cloud rollout проверяется отдельно.
+Ветка SQL Lab: read-only snapshot и браузерный SQL движок, без новой миграции. 64 локальные проверки прошли (45 API/SQL, 5 Playwright, 8 remote/migration, 2 MCP, 1 persistence, 2 standards, 1 runtime), сборка успешна; SQL Lab deployed 13ade33, CI #12, live API и браузерные WASM-ресурсы подтверждены.
 Ветка practice lab: реализованы каталог, изолированные учебные дефекты и привязка evidence. Миграция 0009 добавляет 2 таблицы без изменения банковских данных. 61 локальная проверка прошла (43 API/SQL, 4 Playwright, 8 remote/migration, 2 MCP, 1 persistence, 2 standards, 1 runtime); сборка успешна. Cloud rollout ac712a0: 9 миграций, 34 таблицы, существующие данные и ADMIN сохранены; live smoke и CI #11 прошли.
 Новая ветка async events: 56 локальных проверок зелёные (39 API/SQL, 3 Playwright, 8 remote/migration/OAuth, 2 MCP, 1 persistence, 2 standards, 1 emitted runtime); сборка зелёная. Миграция 0008 добавляет 2 таблицы, не изменяет прежние checksum. Live rollout проверяется отдельно.
 Новая командная ветка: 52 локальных теста (35 API/SQL, 3 Playwright, 8 remote/migration/OAuth, 2 MCP, 1 persistence, 2 standards, 1 emitted runtime); сборка зелёная. Миграция 0007 проверена на копии схемы 0001–0006 с сохранением данных, неверные identity/checksum блокируются; Cloud rollout 083e340 подтверждён: 7 миграций, 30 таблиц, прежние записи сохранены, live invite/роль/mentor assignment/comment/unassign/block; четыре smoke-аккаунта заблокированы и temporary ADMIN отозван. Первый owner invite требует подтверждения.

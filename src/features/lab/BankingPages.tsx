@@ -1,3 +1,4 @@
+import { useTranslation } from "../../i18n/Language"
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react"
 import { BankResetPanel } from "./BankResetPanel"
 import { ArrowRight, Send, RefreshCw } from "lucide-react"
@@ -39,12 +40,13 @@ export function useRead<T>(path: string) {
   return { data, error, loading, reload }
 }
 export function ErrorText({ message }: { message: string }) {
+  const tr = useTranslation()
   return message ? (
     <p
       role="alert"
       className="rounded-xl bg-danger-soft p-3 text-sm text-danger"
     >
-      {message}
+      {tr(message)}
     </p>
   ) : null
 }
@@ -53,9 +55,11 @@ type RefreshProps = {
   loading: boolean
 }
 function Refresh({ fn, loading }: RefreshProps) {
+  const tr = useTranslation()
+
   return (
     <Button variant="secondary" onClick={fn} disabled={loading}>
-      <RefreshCw size={16} /> Refresh
+      <RefreshCw size={16} /> {tr("Refresh")}
     </Button>
   )
 }
@@ -67,6 +71,8 @@ export function LiveAccounts({
   overview?: boolean
   onTransfer?: () => void
 }) {
+  const tr = useTranslation()
+
   const { data, error, loading, reload } =
     useRead<AccountsPayload>("/api/accounts")
   const [bankGeneration, setBankGeneration] = useState(0)
@@ -77,27 +83,29 @@ export function LiveAccounts({
   return (
     <div className="space-y-6">
       <PageHeader
-        eyebrow="Live training bank"
-        title={overview ? "Overview" : "Accounts"}
-        description="Your private synthetic accounts. Balances are read from PostgreSQL."
+        eyebrow={tr("Live training bank")}
+        title={overview ? tr("Overview") : tr("Accounts")}
+        description={tr(
+          "Your private synthetic accounts. Balances are read from PostgreSQL.",
+        )}
         actions={
           <>
             <Refresh fn={reload} loading={loading} />
             {onTransfer && (
               <Button onClick={onTransfer}>
-                Send money <ArrowRight size={16} />
+                {tr("Send money")} <ArrowRight size={16} />
               </Button>
             )}
           </>
         }
       />
       <ErrorText message={error} />
-      {loading && <p role="status">Loading accounts…</p>}
+      {loading && <p role="status">{tr("Loading accounts…")}</p>}
       <div className="grid gap-4 md:grid-cols-2">
         {data?.accounts.map((a) => (
           <Card className="p-6" key={a.id}>
             <div className="flex justify-between">
-              <h2 className="font-semibold">Training account</h2>
+              <h2 className="font-semibold">{tr("Training account")}</h2>
               <Badge tone={a.status === "ACTIVE" ? "success" : "warning"}>
                 {a.status}
               </Badge>
@@ -106,7 +114,7 @@ export function LiveAccounts({
               {money(a.balance, a.currency)}
             </p>
             <p className="mt-2 text-sm">
-              Available: {money(a.available_balance, a.currency)}
+              {tr("Available:")} {money(a.available_balance, a.currency)}
             </p>
             <code className="mt-4 block break-all text-xs text-muted">
               {a.id}
@@ -114,7 +122,7 @@ export function LiveAccounts({
           </Card>
         ))}
       </div>
-      {data && data.accounts.length === 0 && <p>No accounts found.</p>}
+      {data && data.accounts.length === 0 && <p>{tr("No accounts found.")}</p>}
       {overview && <LiveTransactions key={bankGeneration} compact />}
       {overview && <BankResetPanel onReset={refreshAfterReset} />}
     </div>
@@ -122,6 +130,8 @@ export function LiveAccounts({
 }
 
 export function LiveTransfer() {
+  const tr = useTranslation()
+
   const { data, error, loading, reload } =
     useRead<AccountsPayload>("/api/accounts")
   const [source, setSource] = useState("")
@@ -171,16 +181,18 @@ export function LiveTransfer() {
   return (
     <div className="space-y-6">
       <PageHeader
-        eyebrow="Secure synthetic transfer"
-        title="Send money"
-        description="Transfers are persisted atomically; retries reuse the same idempotency key."
+        eyebrow={tr("Secure synthetic transfer")}
+        title={tr("Send money")}
+        description={tr(
+          "Transfers are persisted atomically; retries reuse the same idempotency key.",
+        )}
         actions={<Refresh fn={reload} loading={loading} />}
       />
       <ErrorText message={error || failure} />
       <Card className="max-w-3xl p-6 md:p-8">
         <form className="space-y-5" onSubmit={submit}>
           <div className="grid gap-4 md:grid-cols-2">
-            <Field label="From account">
+            <Field label={tr("From account")}>
               <select
                 className={inputClass}
                 value={src}
@@ -194,12 +206,12 @@ export function LiveTransfer() {
                   .filter((a) => a.currency === "EUR")
                   .map((a) => (
                     <option key={a.id} value={a.id}>
-                      {money(a.available_balance, a.currency)} available
+                      {money(a.available_balance, a.currency)} {tr("available")}
                     </option>
                   ))}
               </select>
             </Field>
-            <Field label="Recipient">
+            <Field label={tr("Recipient")}>
               <select
                 className={inputClass}
                 value={dst}
@@ -217,7 +229,7 @@ export function LiveTransfer() {
               </select>
             </Field>
           </div>
-          <Field label="Amount (EUR)">
+          <Field label={tr("Amount (EUR)")}>
             <input
               className={inputClass}
               value={amount}
@@ -230,7 +242,7 @@ export function LiveTransfer() {
               required
             />
           </Field>
-          <Field label="Reference">
+          <Field label={tr("Reference")}>
             <input
               className={inputClass}
               value={description}
@@ -243,21 +255,21 @@ export function LiveTransfer() {
             />
           </Field>
           <div className="rounded-xl bg-canvas p-3 text-xs">
-            <span className="font-semibold">Idempotency key</span>
+            <span className="font-semibold">{tr("Idempotency key")}</span>
             <code className="block break-all">{key.current}</code>
           </div>
           <div className="flex flex-wrap gap-3">
             <Button type="submit" disabled={pending || loading || !src || !dst}>
               <Send size={16} />
               {pending
-                ? "Sending…"
+                ? tr("Sending…")
                 : result
-                  ? "Replay same request"
-                  : "Send transfer"}
+                  ? tr("Replay same request")
+                  : tr("Send transfer")}
             </Button>
             {result && (
               <Button type="button" variant="secondary" onClick={resetKey}>
-                New transfer
+                {tr("New transfer")}
               </Button>
             )}
           </div>
@@ -267,7 +279,7 @@ export function LiveTransfer() {
         <Card className="p-6">
           <h2 role="status" className="font-semibold text-success">
             {result.status}{" "}
-            {result.replayed ? "(replayed, no second debit)" : ""}
+            {result.replayed ? tr("(replayed, no second debit)") : ""}
           </h2>
           <p className="mt-2">{money(result.amount, result.currency)}</p>
           <code className="mt-2 block break-all text-xs">{result.id}</code>
@@ -278,26 +290,30 @@ export function LiveTransfer() {
 }
 
 export function LiveTransactions({ compact = false }: { compact?: boolean }) {
+  const tr = useTranslation()
+
   const { data, error, loading, reload } =
     useRead<Transaction[]>("/api/transactions")
   return (
     <div className="space-y-4">
       <PageHeader
-        title={compact ? "Recent activity" : "Transactions"}
-        description="Ledger rows returned by the backend for your accounts only."
+        title={compact ? tr("Recent activity") : tr("Transactions")}
+        description={tr(
+          "Ledger rows returned by the backend for your accounts only.",
+        )}
         actions={<Refresh fn={reload} loading={loading} />}
       />
       <ErrorText message={error} />
-      {loading && <p role="status">Loading transactions…</p>}
+      {loading && <p role="status">{tr("Loading transactions…")}</p>}
       <Card className="overflow-x-auto">
         <table className="w-full text-left text-sm">
           <thead>
             <tr className="border-b border-line">
-              <th className="p-4">Date</th>
-              <th>Type</th>
-              <th>Amount</th>
-              <th>Balance after</th>
-              <th>Reference</th>
+              <th className="p-4">{tr("Date")}</th>
+              <th>{tr("Type")}</th>
+              <th>{tr("Amount")}</th>
+              <th>{tr("Balance after")}</th>
+              <th>{tr("Reference")}</th>
             </tr>
           </thead>
           <tbody>
@@ -318,13 +334,17 @@ export function LiveTransactions({ compact = false }: { compact?: boolean }) {
             ))}
           </tbody>
         </table>
-        {data?.length === 0 && <p className="p-4">No transactions yet.</p>}
+        {data?.length === 0 && (
+          <p className="p-4">{tr("No transactions yet.")}</p>
+        )}
       </Card>
     </div>
   )
 }
 
 export function LiveLogs() {
+  const tr = useTranslation()
+
   const [requestId, setRequestId] = useState("")
   const [action, setAction] = useState("")
   const [path, setPath] = useState("/api/logs")
@@ -332,9 +352,11 @@ export function LiveLogs() {
   return (
     <div className="space-y-5">
       <PageHeader
-        eyebrow="Backend QA"
-        title="Audit logs"
-        description="Match the X-Request-ID from a successful transfer with the stored audit event."
+        eyebrow={tr("Backend QA")}
+        title={tr("Audit logs")}
+        description={tr(
+          "Match the X-Request-ID from a successful transfer with the stored audit event.",
+        )}
         actions={<Refresh fn={reload} loading={loading} />}
       />
       <Card className="p-4">
@@ -351,7 +373,7 @@ export function LiveLogs() {
             )
           }}
         >
-          <Field label="Request or source correlation ID">
+          <Field label={tr("Request or source correlation ID")}>
             <input
               className={inputClass}
               value={requestId}
@@ -359,7 +381,7 @@ export function LiveLogs() {
               placeholder="UUID"
             />
           </Field>
-          <Field label="Exact action">
+          <Field label={tr("Exact action")}>
             <input
               className={inputClass}
               value={action}
@@ -367,7 +389,7 @@ export function LiveLogs() {
               placeholder="EVENT_RETRY"
             />
           </Field>
-          <Button type="submit">Filter logs</Button>
+          <Button type="submit">{tr("Filter logs")}</Button>
           <Button
             type="button"
             variant="secondary"
@@ -377,13 +399,13 @@ export function LiveLogs() {
               setPath("/api/logs")
             }}
           >
-            Clear filter
+            {tr("Clear filter")}
           </Button>
         </form>
       </Card>
       <ErrorText message={error} />
-      {loading && <p role="status">Loading logs…</p>}
-      {data?.length === 0 && <p>No audit events yet.</p>}
+      {loading && <p role="status">{tr("Loading logs…")}</p>}
+      {data?.length === 0 && <p>{tr("No audit events yet.")}</p>}
       {data?.map((log) => (
         <Card className="p-4" key={log.id}>
           <p className="font-semibold">

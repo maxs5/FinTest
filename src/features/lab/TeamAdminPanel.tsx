@@ -1,3 +1,4 @@
+import { useTranslation } from "../../i18n/Language"
 import { useState, type FormEvent } from "react"
 import {
   Button,
@@ -49,6 +50,8 @@ const inviteStatus = (i: Invite) =>
         : "Active"
 
 export function TeamAdminPanel() {
+  const tr = useTranslation()
+
   const { data, error, loading, reload } = useRead<TeamData>("/api/team")
   const [busy, setBusy] = useState(false),
     [failure, setFailure] = useState(""),
@@ -92,27 +95,29 @@ export function TeamAdminPanel() {
   return (
     <div className="space-y-5">
       <PageHeader
-        title="Team administration"
-        eyebrow="Owner only"
-        description="Manage invitations, team access and mentor assignments. Student QA and bank data are not exposed here."
+        title={tr("Team administration")}
+        eyebrow={tr("Owner only")}
+        description={tr(
+          "Manage invitations, team access and mentor assignments. Student QA and bank data are not exposed here.",
+        )}
         actions={
           <Button
             variant="secondary"
             disabled={loading || busy}
             onClick={() => void reload()}
           >
-            Refresh
+            {tr("Refresh")}
           </Button>
         }
       />
       <ErrorText message={error || failure} />
       <Card className="p-5 space-y-3">
-        <h2 className="font-semibold">Create invitation</h2>
+        <h2 className="font-semibold">{tr("Create invitation")}</h2>
         <form
           className="grid gap-3 md:grid-cols-[2fr_1fr_auto] md:items-end"
           onSubmit={invite}
         >
-          <Field label="Practice email">
+          <Field label={tr("Practice email")}>
             <input
               name="email"
               type="email"
@@ -122,39 +127,42 @@ export function TeamAdminPanel() {
               maxLength={120}
             />
           </Field>
-          <Field label="Role">
-            <select aria-label="Role" name="role" className={inputClass}>
-              <option value="LEARNER">Learner</option>
-              <option value="MENTOR">Mentor</option>
+          <Field label={tr("Role")}>
+            <select aria-label={tr("Role")} name="role" className={inputClass}>
+              <option value="LEARNER">{tr("Learner")}</option>
+              <option value="MENTOR">{tr("Mentor")}</option>
             </select>
           </Field>
           <Button type="submit" disabled={busy}>
-            Create invite
+            {tr("Create invite")}
           </Button>
         </form>
         {receipt && (
           <div className="space-y-2 rounded-xl border border-line bg-panel p-4">
-            <p className="font-semibold">Invitation code (shown once)</p>
+            <p className="font-semibold">
+              {tr("Invitation code (shown once)")}
+            </p>
             <p className="text-sm">
-              {receipt.email} · expires{" "}
+              {receipt.email} {tr("· expires")}{" "}
               {new Date(receipt.expires_at).toLocaleString()}
             </p>
             <code className="block select-all break-all text-sm">
               {receipt.code}
             </code>
             <p className="text-xs text-muted">
-              Send only to the intended person; no real email or password
-              required.
+              {tr(
+                "Send only to the intended person; no real email or password required.",
+              )}
             </p>
             <Button variant="secondary" onClick={() => setReceipt(null)}>
-              Hide code
+              {tr("Hide code")}
             </Button>
           </div>
         )}
       </Card>
       <Card className="p-5 space-y-3">
-        <h2 className="font-semibold">Members</h2>
-        {loading && <p role="status">Loading team…</p>}
+        <h2 className="font-semibold">{tr("Members")}</h2>
+        {loading && <p role="status">{tr("Loading team…")}</p>}
         {data?.members.map((m) => (
           <div
             key={m.id}
@@ -187,7 +195,7 @@ export function TeamAdminPanel() {
                       void act({ action: "member.status", id: m.id, status })
                   }}
                 >
-                  {m.status === "ACTIVE" ? "Block" : "Unblock"}
+                  {m.status === "ACTIVE" ? tr("Block") : tr("Unblock")}
                 </Button>
               )}
             </div>
@@ -195,7 +203,7 @@ export function TeamAdminPanel() {
         ))}
       </Card>
       <Card className="p-5 space-y-3">
-        <h2 className="font-semibold">Mentor assignments</h2>
+        <h2 className="font-semibold">{tr("Mentor assignments")}</h2>
         <form
           className="grid gap-3 md:grid-cols-[1fr_1fr_auto] md:items-end"
           onSubmit={(e) => {
@@ -207,15 +215,15 @@ export function TeamAdminPanel() {
             })
           }}
         >
-          <Field label="Mentor">
+          <Field label={tr("Mentor")}>
             <select
-              aria-label="Mentor"
+              aria-label={tr("Mentor")}
               className={inputClass}
               value={mentor}
               onChange={(e) => setMentor(e.target.value)}
               required
             >
-              <option value="">Select mentor…</option>
+              <option value="">{tr("Select mentor…")}</option>
               {data?.members
                 .filter((m) => m.role === "MENTOR" && m.status === "ACTIVE")
                 .map((m) => (
@@ -225,15 +233,15 @@ export function TeamAdminPanel() {
                 ))}
             </select>
           </Field>
-          <Field label="Learner">
+          <Field label={tr("Learner")}>
             <select
-              aria-label="Learner"
+              aria-label={tr("Learner")}
               className={inputClass}
               value={learner}
               onChange={(e) => setLearner(e.target.value)}
               required
             >
-              <option value="">Select learner…</option>
+              <option value="">{tr("Select learner…")}</option>
               {data?.members
                 .filter((m) => m.role === "LEARNER" && m.status === "ACTIVE")
                 .map((m) => (
@@ -244,7 +252,7 @@ export function TeamAdminPanel() {
             </select>
           </Field>
           <Button type="submit" disabled={busy || !mentor || !learner}>
-            Assign mentor
+            {tr("Assign mentor")}
           </Button>
         </form>
         {data?.assignments.map((x) => (
@@ -266,13 +274,13 @@ export function TeamAdminPanel() {
                 })
               }
             >
-              Remove assignment
+              {tr("Remove assignment")}
             </Button>
           </div>
         ))}
       </Card>
       <Card className="p-5 space-y-3">
-        <h2 className="font-semibold">Invitations</h2>
+        <h2 className="font-semibold">{tr("Invitations")}</h2>
         {data?.invites.map((i) => (
           <div
             key={i.id}
@@ -294,7 +302,7 @@ export function TeamAdminPanel() {
                     void act({ action: "invite.revoke", id: i.id })
                   }
                 >
-                  Revoke
+                  {tr("Revoke")}
                 </Button>
               )}
             </div>

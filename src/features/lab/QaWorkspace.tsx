@@ -1,3 +1,4 @@
+import { useTranslation } from "../../i18n/Language"
 import { useState, type FormEvent, type ReactNode } from "react"
 import {
   Button,
@@ -140,6 +141,8 @@ function Select({
   }[]
   optional?: boolean
 }) {
+  const tr = useTranslation()
+
   return (
     <Field label={label}>
       <select
@@ -148,7 +151,7 @@ function Select({
         className={inputClass}
         required={!optional}
       >
-        <option value="">{optional ? "None" : "Select…"}</option>
+        <option value="">{optional ? tr("None") : tr("Select…")}</option>
         {options.map((o) => (
           <option key={o.value} value={o.value}>
             {o.label}
@@ -258,6 +261,8 @@ function QAForm({
 }
 
 export function LiveQAWorkspace({ kind }: { kind: Kind }) {
+  const tr = useTranslation()
+
   const read = useRead<Workspace>("/api/qa")
   const [pending, setPending] = useState(false),
     [error, setError] = useState(""),
@@ -316,53 +321,57 @@ export function LiveQAWorkspace({ kind }: { kind: Kind }) {
   const manualRuns = data.runs.filter((r) => r.source === "MANUAL")
   const summary = (
     <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-      <Item title="Requirement coverage">
+      <Item title={tr("Requirement coverage")}>
         <p className="text-2xl font-semibold">
           {covered}/{data.requirements.length}
         </p>
         <p className="text-xs text-muted">
-          Requirements with at least one linked case
+          {tr("Requirements with at least one linked case")}
         </p>
       </Item>
-      <Item title="Results">
+      <Item title={tr("Results")}>
         <p className="text-2xl font-semibold">{data.results.length}</p>
         <p className="text-xs text-muted">
-          {count("PASSED")} passed · {count("FAILED")} failed
+          {count("PASSED")} {tr("passed ·")} {count("FAILED")} {tr("failed")}
         </p>
       </Item>
-      <Item title="Open defects">
+      <Item title={tr("Open defects")}>
         <p className="text-2xl font-semibold">
           {data.bugs.filter((b) => b.status !== "VERIFIED").length}
         </p>
-        <p className="text-xs text-muted">Not verified</p>
+        <p className="text-xs text-muted">{tr("Not verified")}</p>
       </Item>
-      <Item title="Runs">
+      <Item title={tr("Runs")}>
         <p className="text-2xl font-semibold">{data.runs.length}</p>
-        <p className="text-xs text-muted">Manual and imported evidence</p>
+        <p className="text-xs text-muted">
+          {tr("Manual and imported evidence")}
+        </p>
       </Item>
     </div>
   )
   return (
     <div className="space-y-5">
       <PageHeader
-        eyebrow="Private QA workspace"
-        title={headings[kind]}
-        description="Actual persisted records for this learner; no generated scores or fake execution results."
+        eyebrow={tr("Private QA workspace")}
+        title={tr(headings[kind])}
+        description={tr(
+          "Actual persisted records for this learner; no generated scores or fake execution results.",
+        )}
         actions={
           <Button
             variant="secondary"
             disabled={pending || read.loading}
             onClick={() => void read.reload()}
           >
-            Refresh
+            {tr("Refresh")}
           </Button>
         }
       />
       <ErrorText message={error || read.error} />
-      {read.loading && <p role="status">Loading workspace…</p>}
+      {read.loading && <p role="status">{tr("Loading workspace…")}</p>}
       {notice && (
         <p role="status" className="text-success">
-          {notice}
+          {tr(notice)}
         </p>
       )}
       {read.data && (
@@ -370,11 +379,11 @@ export function LiveQAWorkspace({ kind }: { kind: Kind }) {
           {kind === "qa-dashboard" && (
             <>
               {summary}
-              <Item title="Traceability workflow">
+              <Item title={tr("Traceability workflow")}>
                 <p className="text-sm">
-                  Create a requirement → linked case → release plan / manual run
-                  → actual result → defect → retest. Automated JSON evidence
-                  links by exact automation reference.
+                  {tr(
+                    "Create a requirement → linked case → release plan / manual run → actual result → defect → retest. Automated JSON evidence links by exact automation reference.",
+                  )}
                 </p>
                 <div className="flex flex-wrap gap-3">
                   {[
@@ -403,12 +412,12 @@ export function LiveQAWorkspace({ kind }: { kind: Kind }) {
                 pending={pending}
                 onSubmit={submit}
                 action="requirement.create"
-                title="Create requirement"
+                title={tr("Create requirement")}
               >
-                <Text name="title" label="Requirement title" />
+                <Text name="title" label={tr("Requirement title")} />
                 <Text
                   name="specification"
-                  label="Specification"
+                  label={tr("Specification")}
                   multiline
                   max={4000}
                 />
@@ -423,7 +432,7 @@ export function LiveQAWorkspace({ kind }: { kind: Kind }) {
                   }
                 >
                   <Status value={r.status} />
-                  <Note name="Specification" value={r.specification} />
+                  <Note name={tr("Specification")} value={r.specification} />
                   <Ref id={r.id} />
                   <Button
                     variant="secondary"
@@ -435,7 +444,7 @@ export function LiveQAWorkspace({ kind }: { kind: Kind }) {
                       })
                     }
                   >
-                    {r.status === "READY" ? "Mark draft" : "Mark ready"}
+                    {r.status === "READY" ? tr("Mark draft") : tr("Mark ready")}
                   </Button>
                 </Item>
               ))}
@@ -447,44 +456,46 @@ export function LiveQAWorkspace({ kind }: { kind: Kind }) {
                 pending={pending}
                 onSubmit={submit}
                 action="case.create"
-                title="Create test case"
+                title={tr("Create test case")}
                 disabled={!data.requirements.length}
               >
                 <Select
                   name="requirementId"
-                  label="Requirement"
+                  label={tr("Requirement")}
                   options={items(data.requirements)}
                 />
-                <Text name="title" label="Case title" />
+                <Text name="title" label={tr("Case title")} />
                 <Text
                   name="preconditions"
-                  label="Preconditions (optional)"
+                  label={tr("Preconditions (optional)")}
                   multiline
                   optional
                   max={4000}
                 />
-                <Text name="steps" label="Steps" multiline max={4000} />
+                <Text name="steps" label={tr("Steps")} multiline max={4000} />
                 <Text
                   name="expected"
-                  label="Expected result"
+                  label={tr("Expected result")}
                   multiline
                   max={4000}
                 />
                 <Text
                   name="postconditions"
-                  label="Postconditions (only if state changed; restore initial value)"
+                  label={tr(
+                    "Postconditions (only if state changed; restore initial value)",
+                  )}
                   multiline
                   optional
                   max={4000}
                 />
                 <Select
                   name="priority"
-                  label="Priority"
+                  label={tr("Priority")}
                   options={options(severity)}
                 />
                 <Text
                   name="automationRef"
-                  label="Exact automated test name (optional)"
+                  label={tr("Exact automated test name (optional)")}
                   max={500}
                   optional
                 />
@@ -494,15 +505,15 @@ export function LiveQAWorkspace({ kind }: { kind: Kind }) {
                   key={c.id}
                   title={c.title}
                   detail={
-                    "Requirement: " +
+                    tr("Requirement: ") +
                     nameOf(data.requirements, c.requirement_id)
                   }
                 >
                   <Status value={c.priority} />
-                  <Note name="Preconditions" value={c.preconditions} />
-                  <Note name="Steps" value={c.steps} />
-                  <Note name="Expected result" value={c.expected} />
-                  <Note name="Postconditions" value={c.postconditions} />
+                  <Note name={tr("Preconditions")} value={c.preconditions} />
+                  <Note name={tr("Steps")} value={c.steps} />
+                  <Note name={tr("Expected result")} value={c.expected} />
+                  <Note name={tr("Postconditions")} value={c.postconditions} />
                   <Note
                     name="Automation reference"
                     value={c.automation_ref ?? ""}
@@ -518,12 +529,12 @@ export function LiveQAWorkspace({ kind }: { kind: Kind }) {
                 pending={pending}
                 onSubmit={submit}
                 action="release.create"
-                title="Create release plan"
+                title={tr("Create release plan")}
               >
-                <Text name="title" label="Version or release name" />
+                <Text name="title" label={tr("Version or release name")} />
                 <Text
                   name="notes"
-                  label="Scope / notes"
+                  label={tr("Scope / notes")}
                   multiline
                   optional
                   max={4000}
@@ -535,10 +546,10 @@ export function LiveQAWorkspace({ kind }: { kind: Kind }) {
                   title={r.title}
                   detail="Test plan only, does not deploy"
                 >
-                  <Note name="Notes" value={r.notes} />
+                  <Note name={tr("Notes")} value={r.notes} />
                   <p className="text-sm">
                     {data.runs.filter((run) => run.release_id === r.id).length}{" "}
-                    linked runs
+                    {tr("linked runs")}
                   </p>
                   <Ref id={r.id} />
                 </Item>
@@ -552,17 +563,17 @@ export function LiveQAWorkspace({ kind }: { kind: Kind }) {
                   pending={pending}
                   onSubmit={submit}
                   action="run.create"
-                  title="Create manual run"
+                  title={tr("Create manual run")}
                 >
-                  <Text name="title" label="Run title" />
+                  <Text name="title" label={tr("Run title")} />
                   <Select
                     name="environment"
-                    label="Environment (manual declaration)"
+                    label={tr("Environment (manual declaration)")}
                     options={options(["LOCAL", "QA", "STAGE"])}
                   />
                   <Select
                     name="releaseId"
-                    label="Release plan (optional)"
+                    label={tr("Release plan (optional)")}
                     options={items(data.releases)}
                     optional
                   />
@@ -571,34 +582,34 @@ export function LiveQAWorkspace({ kind }: { kind: Kind }) {
                   pending={pending}
                   onSubmit={submit}
                   action="result.record"
-                  title="Record manual result"
+                  title={tr("Record manual result")}
                   disabled={!manualRuns.length || !data.cases.length}
                 >
                   <Select
                     name="runId"
-                    label="Manual run"
+                    label={tr("Manual run")}
                     options={items(manualRuns)}
                   />
                   <Select
                     name="caseId"
-                    label="Test case"
+                    label={tr("Test case")}
                     options={items(data.cases)}
                   />
                   <Select
                     name="status"
-                    label="Actual outcome"
+                    label={tr("Actual outcome")}
                     options={options(statuses)}
                   />
                   <Text
                     name="evidence"
-                    label="Observed evidence (required except skipped)"
+                    label={tr("Observed evidence (required except skipped)")}
                     multiline
                     optional
                     max={2000}
                   />
                   <Text
                     name="requestId"
-                    label="Request ID (optional)"
+                    label={tr("Request ID (optional)")}
                     optional
                     max={36}
                   />
@@ -606,12 +617,12 @@ export function LiveQAWorkspace({ kind }: { kind: Kind }) {
               </div>
               <Card className="p-5 space-y-3">
                 <h2 className="font-semibold">
-                  Import actual automated report (JSON)
+                  {tr("Import actual automated report (JSON)")}
                 </h2>
                 <p className="text-sm text-muted">
-                  Run an approved local suite, then select its JSON report.
-                  Imported evidence is supplied by the user/agent and labelled
-                  accordingly.
+                  {tr(
+                    "Run an approved local suite, then select its JSON report. Imported evidence is supplied by the user/agent and labelled accordingly.",
+                  )}
                 </p>
                 <form
                   className="space-y-3"
@@ -645,7 +656,7 @@ export function LiveQAWorkspace({ kind }: { kind: Kind }) {
                     }
                   }}
                 >
-                  <Field label="Report file">
+                  <Field label={tr("Report file")}>
                     <input
                       name="report"
                       type="file"
@@ -656,12 +667,12 @@ export function LiveQAWorkspace({ kind }: { kind: Kind }) {
                   </Field>
                   <Select
                     name="releaseId"
-                    label="Release plan (optional)"
+                    label={tr("Release plan (optional)")}
                     options={items(data.releases)}
                     optional
                   />
                   <Button type="submit" disabled={pending}>
-                    Import report
+                    {tr("Import report")}
                   </Button>
                 </form>
               </Card>
@@ -689,19 +700,22 @@ export function LiveQAWorkspace({ kind }: { kind: Kind }) {
                         <p className="text-xs text-muted">
                           {nameOf(data.cases, r.case_id)}
                           {r.duration_ms !== null
-                            ? " · " + r.duration_ms + " ms"
+                            ? " · " + r.duration_ms + tr(" ms")
                             : ""}
                         </p>
-                        <Note name="Observed evidence" value={r.evidence} />
+                        <Note
+                          name={tr("Observed evidence")}
+                          value={r.evidence}
+                        />
                         {r.request_id && (
-                          <Note name="Request ID" value={r.request_id} />
+                          <Note name={tr("Request ID")} value={r.request_id} />
                         )}
                         <Ref id={r.id} />
                       </div>
                     ))}
                   {!data.results.some((r) => r.run_id === run.id) && (
                     <p className="text-sm text-muted">
-                      No recorded results yet.
+                      {tr("No recorded results yet.")}
                     </p>
                   )}
                 </Item>
@@ -714,26 +728,31 @@ export function LiveQAWorkspace({ kind }: { kind: Kind }) {
                 pending={pending}
                 onSubmit={submit}
                 action="bug.create"
-                title="Create defect from failed result"
+                title={tr("Create defect from failed result")}
                 disabled={!failed.length}
               >
                 <Select
                   name="resultId"
-                  label="Failed result"
+                  label={tr("Failed result")}
                   options={items(failed)}
                 />
-                <Text name="title" label="Defect title" />
+                <Text name="title" label={tr("Defect title")} />
                 <Text
                   name="steps"
-                  label="Reproduction steps"
+                  label={tr("Reproduction steps")}
                   multiline
                   max={4000}
                 />
-                <Text name="expected" label="Expected" multiline max={4000} />
-                <Text name="actual" label="Actual" multiline max={4000} />
+                <Text
+                  name="expected"
+                  label={tr("Expected")}
+                  multiline
+                  max={4000}
+                />
+                <Text name="actual" label={tr("Actual")} multiline max={4000} />
                 <Select
                   name="severity"
-                  label="Severity"
+                  label={tr("Severity")}
                   options={options(severity)}
                 />
               </QAForm>
@@ -753,21 +772,27 @@ export function LiveQAWorkspace({ kind }: { kind: Kind }) {
                   <Item
                     key={b.id}
                     title={b.title}
-                    detail={original?.title ?? "Failed result"}
+                    detail={original?.title ?? tr("Failed result")}
                   >
                     <div className="flex gap-2">
                       <Status value={b.status} />
                       <Status value={b.severity} />
                     </div>
-                    <Note name="Steps" value={b.steps} />
-                    <Note name="Expected" value={b.expected} />
-                    <Note name="Actual" value={b.actual} />
+                    <Note name={tr("Steps")} value={b.steps} />
+                    <Note name={tr("Expected")} value={b.expected} />
+                    <Note name={tr("Actual")} value={b.actual} />
                     {original?.request_id && (
-                      <Note name="Request ID" value={original.request_id} />
+                      <Note
+                        name={tr("Request ID")}
+                        value={original.request_id}
+                      />
                     )}
                     <Ref id={b.id} />
                     {b.retest_result_id && (
-                      <Note name="Retest result" value={b.retest_result_id} />
+                      <Note
+                        name={tr("Retest result")}
+                        value={b.retest_result_id}
+                      />
                     )}
                     <form
                       className="space-y-3"
@@ -777,17 +802,17 @@ export function LiveQAWorkspace({ kind }: { kind: Kind }) {
                     >
                       <Select
                         name="status"
-                        label="Next status"
+                        label={tr("Next status")}
                         options={options(transition[b.status] ?? [])}
                       />
                       <Select
                         name="retestResultId"
-                        label="Later passed retest (required to verify)"
+                        label={tr("Later passed retest (required to verify)")}
                         options={items(retests)}
                         optional
                       />
                       <Button type="submit" disabled={pending}>
-                        Update status
+                        {tr("Update status")}
                       </Button>
                     </form>
                   </Item>
@@ -798,7 +823,7 @@ export function LiveQAWorkspace({ kind }: { kind: Kind }) {
           {kind === "reports" && (
             <>
               {summary}
-              <Item title="Recorded execution outcomes">
+              <Item title={tr("Recorded execution outcomes")}>
                 <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
                   {statuses.map((s) => (
                     <div key={s}>
@@ -808,42 +833,45 @@ export function LiveQAWorkspace({ kind }: { kind: Kind }) {
                   ))}
                 </div>
                 <p className="text-xs text-muted">
-                  Counts reflect stored manual and imported results only; they
-                  are not release confidence.
+                  {tr(
+                    "Counts reflect stored manual and imported results only; they are not release confidence.",
+                  )}
                 </p>
               </Item>
-              <Item title="Requirement traceability">
+              <Item title={tr("Requirement traceability")}>
                 {data.requirements.map((r) => (
                   <p key={r.id} className="text-sm">
                     {r.title}:{" "}
                     {data.cases.filter((c) => c.requirement_id === r.id).length}{" "}
-                    cases
+                    {tr("cases")}
                   </p>
                 ))}
-                {!data.requirements.length && <p>No requirements yet.</p>}
+                {!data.requirements.length && (
+                  <p>{tr("No requirements yet.")}</p>
+                )}
               </Item>
             </>
           )}
           {kind === "environments" && (
             <>
               <Item
-                title="LOCAL · disposable PGlite"
+                title={tr("LOCAL · disposable PGlite")}
                 detail="Actual local server and isolated automation"
               >
                 <p className="text-sm">
-                  Run pnpm lab:local. Data is discarded when the server stops;
-                  all transactions are synthetic. Agent runner creates fresh
-                  data per run.
+                  {tr(
+                    "Run pnpm lab:local. Data is discarded when the server stops; all transactions are synthetic. Agent runner creates fresh data per run.",
+                  )}
                 </p>
               </Item>
               <Item
-                title="LOCAL · persistent workspace"
+                title={tr("LOCAL · persistent workspace")}
                 detail="Run pnpm lab:workspace"
               >
                 <p className="text-sm">
-                  Your synthetic accounts and QA items survive restart in a
-                  local database. Automation still runs against separate
-                  disposable data; reports are imported into your workspace.
+                  {tr(
+                    "Your synthetic accounts and QA items survive restart in a local database. Automation still runs against separate disposable data; reports are imported into your workspace.",
+                  )}
                 </p>
               </Item>
               <Item
@@ -851,8 +879,9 @@ export function LiveQAWorkspace({ kind }: { kind: Kind }) {
                 detail="Not configured as separate deployed environments"
               >
                 <p className="text-sm">
-                  Manual runs can record environment declarations; no fabricated
-                  deployment or environment checks.
+                  {tr(
+                    "Manual runs can record environment declarations; no fabricated deployment or environment checks.",
+                  )}
                 </p>
               </Item>
             </>

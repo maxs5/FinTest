@@ -1,6 +1,9 @@
+import { useTranslation } from "../../i18n/Language"
 import { useState } from "react"
 import { Button, Card, inputClass, PageHeader } from "../../components/ui"
 export function LiveApiPlayground() {
+  const tr = useTranslation()
+
   const [method, setMethod] = useState("GET")
   const [path, setPath] = useState("/api/accounts")
   const [body, setBody] = useState("{}")
@@ -65,9 +68,11 @@ export function LiveApiPlayground() {
   return (
     <div className="space-y-5">
       <PageHeader
-        eyebrow="Developer tools"
-        title="API playground"
-        description="Send real HTTP requests to the training API, inspect status, timing, body and request ID."
+        eyebrow={tr("Developer tools")}
+        title={tr("API playground")}
+        description={tr(
+          "Send real HTTP requests to the training API, inspect status, timing, body and request ID.",
+        )}
         actions={
           <a
             className="text-sm font-bold text-accent-strong"
@@ -75,14 +80,14 @@ export function LiveApiPlayground() {
             target="_blank"
             rel="noreferrer"
           >
-            OpenAPI specification ↗
+            {tr("OpenAPI specification ↗")}
           </a>
         }
       />
       <Card className="p-5">
         <div className="flex gap-2">
           <select
-            aria-label="Method"
+            aria-label={tr("Method")}
             className={inputClass + " w-28"}
             value={method}
             onChange={(e) => setMethod(e.target.value)}
@@ -91,7 +96,7 @@ export function LiveApiPlayground() {
             <option>POST</option>
           </select>
           <input
-            aria-label="Endpoint"
+            aria-label={tr("Endpoint")}
             className={inputClass}
             value={path}
             onChange={(e) => setPath(e.target.value)}
@@ -99,22 +104,22 @@ export function LiveApiPlayground() {
         </div>
         {method === "POST" && (
           <textarea
-            aria-label="JSON body"
+            aria-label={tr("JSON body")}
             className={inputClass + " mt-4 min-h-40 font-mono"}
             value={body}
             onChange={(e) => setBody(e.target.value)}
           />
         )}
         <Button onClick={() => void send()} disabled={pending} className="mt-4">
-          {pending ? "Sending…" : "Send request"}
+          {pending ? tr("Sending…") : tr("Send request")}
         </Button>
       </Card>
       <Card className="p-5">
         <p role="status" className="font-semibold">
-          {status || "Ready"}
+          {tr(status || "Ready")}
         </p>
         <pre className="mt-4 overflow-x-auto whitespace-pre-wrap break-words text-xs">
-          {result || "Response will appear here."}
+          {result || tr("Response will appear here.")}
         </pre>
       </Card>
     </div>

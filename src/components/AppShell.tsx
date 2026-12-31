@@ -1,3 +1,4 @@
+import { useTranslation, LanguageSwitch } from "../i18n/Language"
 import {
   Activity,
   Bell,
@@ -65,6 +66,8 @@ const qaNav: NavItem[] = [
 ]
 
 function Brand() {
+  const tr = useTranslation()
+
   return (
     <div className="flex items-center gap-3 px-3">
       <div className="relative grid size-9 place-items-center rounded-xl bg-accent text-sidebar">
@@ -76,7 +79,7 @@ function Brand() {
           FinTest
         </p>
         <p className="text-[10px] font-semibold uppercase tracking-widest text-sidebar-muted">
-          QA banking lab
+          {tr("QA banking lab")}
         </p>
       </div>
     </div>
@@ -94,6 +97,7 @@ function NavGroup({
   active: PageId
   onSelect: (id: PageId) => void
 }) {
+  const tr = useTranslation()
   return (
     <div>
       <p className="mb-2 px-3 text-[10px] font-bold uppercase tracking-[0.18em] text-sidebar-muted">
@@ -111,7 +115,7 @@ function NavGroup({
             }`}
           >
             <Icon size={18} strokeWidth={active === id ? 2.4 : 1.8} />
-            <span className="flex-1">{label}</span>
+            <span className="flex-1">{tr(label)}</span>
           </button>
         ))}
       </nav>
@@ -134,6 +138,8 @@ export function AppShell({
   role?: "LEARNER" | "MENTOR" | "ADMIN"
   children: ReactNode
 }) {
+  const tr = useTranslation()
+
   const [mobileOpen, setMobileOpen] = useState(false)
   const select = (id: PageId) => {
     onSelect(id)
@@ -152,7 +158,7 @@ export function AppShell({
           <button
             onClick={() => setMobileOpen(false)}
             className="grid size-9 place-items-center rounded-xl text-sidebar-text hover:bg-white/10 lg:hidden"
-            aria-label="Close navigation"
+            aria-label={tr("Close navigation")}
           >
             <X size={20} />
           </button>
@@ -166,7 +172,7 @@ export function AppShell({
             <div className="min-w-0 flex-1">
               <p className="truncate text-xs font-semibold">FinTest Core</p>
               <p className="text-[10px] text-sidebar-muted">
-                QA training workspace
+                {tr("QA training workspace")}
               </p>
             </div>
             <ChevronDown size={15} className="text-sidebar-muted" />
@@ -175,19 +181,19 @@ export function AppShell({
 
         <div className="scrollbar-hide mt-6 flex-1 space-y-6 overflow-y-auto pb-5">
           <NavGroup
-            title="Digital bank"
+            title={tr("Digital bank")}
             items={bankNav}
             active={active}
             onSelect={select}
           />
           <NavGroup
-            title="QA workspace"
+            title={tr("QA workspace")}
             items={qaNav}
             active={active}
             onSelect={select}
           />
           <NavGroup
-            title="Team"
+            title={tr("Team")}
             items={
               role === "ADMIN"
                 ? [
@@ -229,7 +235,9 @@ export function AppShell({
             <p className="truncate text-xs font-semibold text-white">
               {userName}
             </p>
-            <p className="truncate text-[10px] text-sidebar-muted">Sign out</p>
+            <p className="truncate text-[10px] text-sidebar-muted">
+              {tr("Sign out")}
+            </p>
           </div>
           <Settings size={16} className="text-sidebar-muted" />
         </button>
@@ -237,7 +245,7 @@ export function AppShell({
 
       {mobileOpen && (
         <button
-          aria-label="Close navigation overlay"
+          aria-label={tr("Close navigation overlay")}
           className="fixed inset-0 z-30 bg-sidebar/50 backdrop-blur-sm lg:hidden"
           onClick={() => setMobileOpen(false)}
         />
@@ -248,7 +256,7 @@ export function AppShell({
           <button
             onClick={() => setMobileOpen(true)}
             className="grid size-10 place-items-center rounded-xl border border-line bg-panel text-muted lg:hidden"
-            aria-label="Open navigation"
+            aria-label={tr("Open navigation")}
           >
             <Menu size={20} />
           </button>
@@ -256,23 +264,27 @@ export function AppShell({
             <Search size={18} />
             <input
               className="w-full bg-transparent text-sm outline-none placeholder:text-muted"
-              placeholder="Search accounts, tests, bugs…"
-              aria-label="Global search"
+              placeholder={tr("Search accounts, tests, bugs…")}
+              aria-label={tr("Global search")}
             />
             <span className="rounded-md border border-line bg-panel px-2 py-1 text-[10px] font-semibold">
               ⌘ K
             </span>
           </div>
           <div className="ml-auto flex items-center gap-2">
+            <LanguageSwitch />
             <div className="hidden items-center gap-2 rounded-full bg-success-soft px-3 py-2 text-xs font-bold text-success sm:flex">
               <span className="size-1.5 rounded-full bg-success" />
-              Training environment
+              {tr("Training environment")}
             </div>
-            <IconButton label="Notifications" className="relative">
+            <IconButton label={tr("Notifications")} className="relative">
               <Bell size={18} />
               <span className="absolute right-2 top-2 size-1.5 rounded-full bg-danger" />
             </IconButton>
-            <IconButton label="Collapse sidebar" className="hidden lg:grid">
+            <IconButton
+              label={tr("Collapse sidebar")}
+              className="hidden lg:grid"
+            >
               <PanelLeftClose size={18} />
             </IconButton>
           </div>

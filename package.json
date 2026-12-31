@@ -29,7 +29,7 @@
     "qa:invite": "node --experimental-transform-types scripts/qa-invite.mjs",
     "test:remote": "node --experimental-transform-types --test tests/remote-qa.test.mjs",
     "check:size": "node scripts/check-code-size.mjs",
-    "test:standards": "node --test tests/code-size.test.mjs",
+    "test:standards": "node --experimental-transform-types --test tests/code-size.test.mjs tests/i18n.test.mjs",
     "test:runtime": "node --test tests/emitted-runtime.test.mjs"
   },
   "dependencies": {

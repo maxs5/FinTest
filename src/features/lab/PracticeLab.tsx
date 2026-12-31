@@ -1,3 +1,4 @@
+import { useTranslation } from "../../i18n/Language"
 import { useEffect, useState } from "react"
 import {
   Badge,
@@ -69,6 +70,8 @@ export function PracticeLab({
 }: {
   onNavigate: (page: PageId) => void
 }) {
+  const tr = useTranslation()
+
   const [data, setData] = useState<Workspace | null>(null)
   const [selected, setSelected] = useState("")
   const [busy, setBusy] = useState(false)
@@ -146,15 +149,17 @@ export function PracticeLab({
   return (
     <div className="space-y-5">
       <PageHeader
-        eyebrow="Hands-on QA"
-        title="Practice backlog"
-        description="Choose a ticket, investigate the contract, run actual checks, and submit linked QA evidence. Sandbox release candidates are deliberately isolated from your bank."
+        eyebrow={tr("Hands-on QA")}
+        title={tr("Practice backlog")}
+        description={tr(
+          "Choose a ticket, investigate the contract, run actual checks, and submit linked QA evidence. Sandbox release candidates are deliberately isolated from your bank.",
+        )}
         actions={
           <Button
             variant="secondary"
             onClick={() => void refresh().catch((e) => setError(String(e)))}
           >
-            Refresh
+            {tr("Refresh")}
           </Button>
         }
       />
@@ -163,7 +168,7 @@ export function PracticeLab({
           role="alert"
           className="break-all rounded-xl bg-danger-soft p-3 text-sm text-danger"
         >
-          {error}
+          {tr(error)}
         </p>
       )}
       {message && (
@@ -171,17 +176,17 @@ export function PracticeLab({
           role="status"
           className="break-all rounded-xl bg-success-soft p-3 text-sm text-success"
         >
-          {message}
+          {tr(message)}
         </p>
       )}
-      {!data && !error && <p role="status">Loading practice…</p>}
+      {!data && !error && <p role="status">{tr("Loading practice…")}</p>}
       {data && task && (
         <div className="grid gap-4 xl:grid-cols-[minmax(245px,0.75fr)_minmax(0,1.6fr)]">
           <Card className="p-4">
             <h2 className="font-semibold">
-              Tickets ·{" "}
+              {tr("Tickets ·")}{" "}
               {data.progress.filter((p) => p.status === "SUBMITTED").length}/
-              {data.tasks.length} submitted
+              {data.tasks.length} {tr("submitted")}
             </h2>
             <div className="mt-3 space-y-2">
               {data.tasks.map((t) => (
@@ -199,14 +204,16 @@ export function PracticeLab({
                 >
                   <div className="flex flex-wrap items-center justify-between gap-1">
                     <span className="text-xs font-bold text-muted">
-                      {t.key} · {t.level}
+                      {t.key} · {tr(t.level)}
                     </span>
                     <Badge>
-                      {label(data.progress.find((p) => p.task_key === t.key))}
+                      {tr(
+                        label(data.progress.find((p) => p.task_key === t.key)),
+                      )}
                     </Badge>
                   </div>
-                  <p className="mt-2 text-sm font-semibold">{t.title}</p>
-                  <p className="mt-1 text-xs text-muted">{t.area}</p>
+                  <p className="mt-2 text-sm font-semibold">{tr(t.title)}</p>
+                  <p className="mt-1 text-xs text-muted">{tr(t.area)}</p>
                 </button>
               ))}
             </div>
@@ -217,33 +224,35 @@ export function PracticeLab({
                 <Badge>{task.key}</Badge>
                 <Badge tone={task.mode === "SANDBOX" ? "warning" : "info"}>
                   {task.mode === "SANDBOX"
-                    ? "Isolated release candidate"
-                    : "Bank workspace"}
+                    ? tr("Isolated release candidate")
+                    : tr("Bank workspace")}
                 </Badge>
                 <Badge
                   tone={
                     progress?.status === "SUBMITTED" ? "success" : "neutral"
                   }
                 >
-                  {label(progress)}
+                  {tr(label(progress))}
                 </Badge>
               </div>
-              <h2 className="mt-3 text-xl font-semibold">{task.title}</h2>
-              <p className="mt-2 text-sm text-muted">{task.objective}</p>
-              <h3 className="mt-5 text-sm font-bold">Acceptance criteria</h3>
+              <h2 className="mt-3 text-xl font-semibold">{tr(task.title)}</h2>
+              <p className="mt-2 text-sm text-muted">{tr(task.objective)}</p>
+              <h3 className="mt-5 text-sm font-bold">
+                {tr("Acceptance criteria")}
+              </h3>
               <ul className="mt-2 list-disc space-y-2 pl-5 text-sm">
                 {task.contract.map((c) => (
-                  <li key={c}>{c}</li>
+                  <li key={c}>{tr(c)}</li>
                 ))}
               </ul>
               <p className="mt-4 rounded-xl bg-canvas p-3 text-sm">
-                <strong>Deliverable: </strong>
-                {task.deliverable}
+                <strong>{tr("Deliverable:")} </strong>
+                {tr(task.deliverable)}
               </p>
               <div className="mt-4 flex flex-wrap gap-2">
                 {!progress && (
                   <Button disabled={busy} onClick={() => void send("start")}>
-                    Start ticket
+                    {tr("Start ticket")}
                   </Button>
                 )}
                 {task.mode === "BANK" && (
@@ -251,35 +260,35 @@ export function PracticeLab({
                     variant="secondary"
                     onClick={() => onNavigate(task.page)}
                   >
-                    Open test area
+                    {tr("Open test area")}
                   </Button>
                 )}
                 <Button
                   variant="secondary"
                   onClick={() => onNavigate("test-cases")}
                 >
-                  Test cases
+                  {tr("Test cases")}
                 </Button>
                 <Button
                   variant="secondary"
                   onClick={() => onNavigate("test-runs")}
                 >
-                  Test runs
+                  {tr("Test runs")}
                 </Button>
                 <Button variant="secondary" onClick={() => onNavigate("bugs")}>
-                  Bugs
+                  {tr("Bugs")}
                 </Button>
               </div>
             </Card>
             {task.mode === "SANDBOX" && progress && (
               <Card className="p-5">
                 <h3 className="text-lg font-semibold">
-                  Release candidate sandbox
+                  {tr("Release candidate sandbox")}
                 </h3>
                 <p className="mt-1 text-sm text-muted">
-                  These are real server-side practice requests with separate
-                  persistent balances; no change to your banking account.
-                  Observe behavior and compare it with the acceptance criteria.
+                  {tr(
+                    "These are real server-side practice requests with separate persistent balances; no change to your banking account. Observe behavior and compare it with the acceptance criteria.",
+                  )}
                 </p>
                 <div className="mt-3 flex flex-wrap gap-3">
                   <Badge tone="info">
@@ -288,15 +297,17 @@ export function PracticeLab({
                   <Badge tone="info">
                     USD {format(progress.received_cents)}
                   </Badge>
-                  <Badge>Generation {progress.generation}/5</Badge>
+                  <Badge>
+                    {tr("Generation")} {progress.generation}/5
+                  </Badge>
                 </div>
                 {progress.status === "IN_PROGRESS" && (
                   <>
                     <div className="mt-4 grid gap-3 sm:grid-cols-2">
                       <label className="text-sm font-semibold">
-                        Amount
+                        {tr("Amount")}
                         <input
-                          aria-label="Sandbox amount"
+                          aria-label={tr("Sandbox amount")}
                           className={inputClass + " mt-1"}
                           value={amount}
                           maxLength={32}
@@ -304,9 +315,9 @@ export function PracticeLab({
                         />
                       </label>
                       <label className="text-sm font-semibold">
-                        Idempotency key
+                        {tr("Idempotency key")}
                         <input
-                          aria-label="Sandbox idempotency key"
+                          aria-label={tr("Sandbox idempotency key")}
                           className={inputClass + " mt-1"}
                           value={key}
                           maxLength={100}
@@ -324,27 +335,30 @@ export function PracticeLab({
                           })
                         }
                       >
-                        Send candidate request
+                        {tr("Send candidate request")}
                       </Button>
                       <Button
                         variant="secondary"
                         disabled={busy || progress.generation >= 5}
                         onClick={() => void send("sandbox.reset")}
                       >
-                        Reset sandbox
+                        {tr("Reset sandbox")}
                       </Button>
                     </div>
                   </>
                 )}
                 <h4 className="mt-5 font-semibold">
-                  Request evidence · newest first
+                  {tr("Request evidence · newest first")}
                 </h4>
                 <p className="text-xs text-muted">
-                  Use the request ID in a manual failed test result. Older
-                  generations remain visible.
+                  {tr(
+                    "Use the request ID in a manual failed test result. Older generations remain visible.",
+                  )}
                 </p>
                 {calls.length === 0 && (
-                  <p className="mt-2 text-sm text-muted">No requests yet.</p>
+                  <p className="mt-2 text-sm text-muted">
+                    {tr("No requests yet.")}
+                  </p>
                 )}
                 <div className="mt-3 max-h-[32rem] space-y-2 overflow-y-auto">
                   {calls.map((c) => (
@@ -354,10 +368,10 @@ export function PracticeLab({
                     >
                       <summary className="cursor-pointer text-sm font-semibold">
                         HTTP {c.http_status} · {c.amount || "(empty)"} EUR ·{" "}
-                        {c.idempotency_key} · Gen {c.generation}
+                        {c.idempotency_key} {tr("· Gen")} {c.generation}
                       </summary>
                       <p className="mt-2 break-all text-xs">
-                        Request ID: <code>{c.request_id}</code>
+                        {tr("Request ID:")} <code>{c.request_id}</code>
                       </p>
                       <pre className="mt-2 overflow-x-auto whitespace-pre-wrap break-all text-xs">
                         {JSON.stringify(c.response, null, 2)}
@@ -369,23 +383,25 @@ export function PracticeLab({
             )}
             {progress && (
               <Card className="p-5">
-                <h3 className="text-lg font-semibold">Submit evidence</h3>
+                <h3 className="text-lg font-semibold">
+                  {tr("Submit evidence")}
+                </h3>
                 <p className="mt-1 text-sm text-muted">
-                  Link an existing completed manual result. For incident
-                  tickets, link the failed result and its bug. Submission does
-                  not mean approved or passed.
+                  {tr(
+                    "Link an existing completed manual result. For incident tickets, link the failed result and its bug. Submission does not mean approved or passed.",
+                  )}
                 </p>
                 {progress.status === "SUBMITTED" ? (
                   <p className="mt-3 text-sm text-success">
-                    Submitted · result {progress.result_id}
-                    {progress.bug_id ? " · bug " + progress.bug_id : ""}
+                    {tr("Submitted · result")} {progress.result_id}
+                    {progress.bug_id ? tr(" · bug ") + progress.bug_id : ""}
                   </p>
                 ) : (
                   <>
                     <label className="mt-3 block text-sm font-semibold">
-                      Test result
+                      {tr("Test result")}
                       <select
-                        aria-label="Practice result"
+                        aria-label={tr("Practice result")}
                         value={resultId}
                         onChange={(e) => {
                           setResultId(e.target.value)
@@ -393,7 +409,7 @@ export function PracticeLab({
                         }}
                         className={inputClass + " mt-1"}
                       >
-                        <option value="">Select result</option>
+                        <option value="">{tr("Select result")}</option>
                         {results.map((r) => (
                           <option key={r.id} value={r.id}>
                             {r.case_title} · {r.status} · {r.title}
@@ -402,15 +418,16 @@ export function PracticeLab({
                       </select>
                     </label>
                     <label className="mt-3 block text-sm font-semibold">
-                      Linked bug
+                      {tr("Linked bug")}
                       <select
-                        aria-label="Practice bug"
+                        aria-label={tr("Practice bug")}
                         value={bugId}
                         onChange={(e) => setBugId(e.target.value)}
                         className={inputClass + " mt-1"}
                       >
                         <option value="">
-                          Select bug {task.mode === "BANK" ? "(optional)" : ""}
+                          {tr("Select bug")}{" "}
+                          {task.mode === "BANK" ? tr("(optional)") : ""}
                         </option>
                         {bugs.map((b) => (
                           <option key={b.id} value={b.id}>
@@ -428,7 +445,7 @@ export function PracticeLab({
                         void send("submit", { resultId, bugId: bugId || null })
                       }
                     >
-                      Submit ticket
+                      {tr("Submit ticket")}
                     </Button>
                   </>
                 )}

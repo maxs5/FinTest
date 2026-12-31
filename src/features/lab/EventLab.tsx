@@ -1,3 +1,4 @@
+import { useTranslation } from "../../i18n/Language"
 import { useRef, useState } from "react"
 import { Button, Card, PageHeader, Badge } from "../../components/ui"
 import { api } from "./client"
@@ -48,6 +49,8 @@ type Outcome = {
 }
 
 export function EventLab() {
+  const tr = useTranslation()
+
   const { data, error, loading, reload } = useRead<QueueData>("/api/events")
   const [pending, setPending] = useState(false),
     [failure, setFailure] = useState(""),
@@ -93,16 +96,18 @@ export function EventLab() {
   return (
     <div className="space-y-5">
       <PageHeader
-        title="Async events lab"
-        eyebrow="Backend QA · transactional outbox"
-        description="Real PostgreSQL event records and a manual consumer. Practice publish, retry, dead-letter and redrive without running Kafka or using paid services. A successful bank operation is independent of notification processing."
+        title={tr("Async events lab")}
+        eyebrow={tr("Backend QA · transactional outbox")}
+        description={tr(
+          "Real PostgreSQL event records and a manual consumer. Practice publish, retry, dead-letter and redrive without running Kafka or using paid services. A successful bank operation is independent of notification processing.",
+        )}
         actions={
           <Button
             variant="secondary"
             disabled={pending || loading}
             onClick={() => void reload()}
           >
-            Refresh queue
+            {tr("Refresh queue")}
           </Button>
         }
       />
@@ -119,9 +124,9 @@ export function EventLab() {
       </div>
       <Card className="p-5 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="font-semibold">Event queue · latest 100</h2>
+          <h2 className="font-semibold">{tr("Event queue · latest 100")}</h2>
           <select
-            aria-label="Event status"
+            aria-label={tr("Event status")}
             className="rounded-xl border border-line p-2"
             value={filter}
             onChange={(e) => setFilter(e.target.value)}
@@ -133,13 +138,15 @@ export function EventLab() {
         </div>
         {receipt && (
           <p role="status" className="text-sm text-success">
-            {receipt.status} · attempts {receipt.attempts}
-            {receipt.replayed ? " · replay, no duplicate effect" : ""}
+            {receipt.status} {tr("· attempts")} {receipt.attempts}
+            {receipt.replayed ? tr(" · replay, no duplicate effect") : ""}
           </p>
         )}
         {!events.length && !loading && (
           <p className="text-sm text-muted">
-            No events yet. Make a synthetic transfer, payment or exchange first.
+            {tr(
+              "No events yet. Make a synthetic transfer, payment or exchange first.",
+            )}
           </p>
         )}
         {events.map((e) => (
@@ -163,9 +170,11 @@ export function EventLab() {
                 {e.status} · {e.attempts}/3
               </Badge>
             </div>
-            <p className="text-xs text-muted break-all">Event ID: {e.id}</p>
             <p className="text-xs text-muted break-all">
-              Correlation / source request ID: {e.source_request_id}
+              {tr("Event ID:")} {e.id}
+            </p>
+            <p className="text-xs text-muted break-all">
+              {tr("Correlation / source request ID:")} {e.source_request_id}
             </p>
             <pre className="text-xs whitespace-pre-wrap break-words">
               {JSON.stringify(e.payload, null, 2)}
@@ -180,7 +189,7 @@ export function EventLab() {
                     disabled={pending}
                     onClick={() => void act(e.id, "PROCESS", "SUCCESS")}
                   >
-                    Process event
+                    {tr("Process event")}
                   </Button>
                   <Button
                     variant="danger"
@@ -189,7 +198,7 @@ export function EventLab() {
                       void act(e.id, "PROCESS", "SIMULATE_FAILURE")
                     }
                   >
-                    Simulate failure
+                    {tr("Simulate failure")}
                   </Button>
                 </>
               )}
@@ -199,7 +208,7 @@ export function EventLab() {
                   disabled={pending}
                   onClick={() => void act(e.id, "REQUEUE", "NONE")}
                 >
-                  Redrive dead letter
+                  {tr("Redrive dead letter")}
                 </Button>
               )}
               {e.status === "PROCESSED" && (
@@ -208,7 +217,7 @@ export function EventLab() {
                   disabled={pending}
                   onClick={() => void act(e.id, "PROCESS", "SUCCESS")}
                 >
-                  Replay delivery
+                  {tr("Replay delivery")}
                 </Button>
               )}
             </div>
@@ -216,30 +225,36 @@ export function EventLab() {
         ))}
       </Card>
       <Card className="p-5 space-y-3">
-        <h2 className="font-semibold">Consumer attempts · latest 100</h2>
+        <h2 className="font-semibold">
+          {tr("Consumer attempts · latest 100")}
+        </h2>
         {data?.attempts.map((a) => (
           <div className="border-b border-line pb-2 text-sm" key={a.request_id}>
             <p>
               <Badge>{a.result_status}</Badge> {a.action} / {a.mode} ·{" "}
-              {a.result_attempts} attempts
+              {a.result_attempts} {tr("attempts")}
             </p>
             <code className="text-xs break-all">
-              Request ID: {a.request_id} · event: {a.event_id}
+              {tr("Request ID:")} {a.request_id} {tr("· event:")} {a.event_id}
             </code>
           </div>
         ))}
       </Card>
       <Card className="p-5 space-y-3">
-        <h2 className="font-semibold">Delivered notifications</h2>
+        <h2 className="font-semibold">{tr("Delivered notifications")}</h2>
         {data?.notifications.map((n) => (
           <div className="border-b border-line pb-2" key={n.id}>
             <strong>{n.title}</strong>
             <p className="text-sm break-words">{n.message}</p>
-            <code className="text-xs break-all">Event ID: {n.event_id}</code>
+            <code className="text-xs break-all">
+              {tr("Event ID:")} {n.event_id}
+            </code>
           </div>
         ))}
         {!data?.notifications.length && (
-          <p className="text-sm text-muted">No notifications delivered.</p>
+          <p className="text-sm text-muted">
+            {tr("No notifications delivered.")}
+          </p>
         )}
       </Card>
     </div>

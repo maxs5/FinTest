@@ -1,3 +1,4 @@
+import { useTranslation } from "../../i18n/Language"
 import { useState, type FormEvent } from "react"
 import {
   Button,
@@ -44,10 +45,12 @@ const sections = [
 ] as const
 
 function FeedbackList({ comments }: { comments: Feedback[] }) {
+  const tr = useTranslation()
+
   return (
     <div className="space-y-2">
       {comments.length === 0 && (
-        <p className="text-sm text-muted">No comments yet.</p>
+        <p className="text-sm text-muted">{tr("No comments yet.")}</p>
       )}
       {comments.map((c) => (
         <Card key={c.id} className="p-3">
@@ -63,19 +66,23 @@ function FeedbackList({ comments }: { comments: Feedback[] }) {
   )
 }
 export function MentorFeedback() {
+  const tr = useTranslation()
+
   const { data, error, loading, reload } = useRead<Overview>("/api/mentor")
   return (
     <div className="space-y-5">
       <PageHeader
-        title="Mentor feedback"
-        description="Comments on your own QA artifacts. Your mentor cannot edit or delete your work."
+        title={tr("Mentor feedback")}
+        description={tr(
+          "Comments on your own QA artifacts. Your mentor cannot edit or delete your work.",
+        )}
         actions={
           <Button
             variant="secondary"
             disabled={loading}
             onClick={() => void reload()}
           >
-            Refresh
+            {tr("Refresh")}
           </Button>
         }
       />
@@ -85,6 +92,8 @@ export function MentorFeedback() {
   )
 }
 export function MentorPanel() {
+  const tr = useTranslation()
+
   const { data, error, loading, reload } = useRead<Overview>("/api/mentor")
   const [learner, setLearner] = useState(""),
     [review, setReview] = useState<Review | null>(null)
@@ -139,9 +148,11 @@ export function MentorPanel() {
   return (
     <div className="space-y-5">
       <PageHeader
-        title="Mentor workspace"
-        eyebrow="Assigned learners only"
-        description="Review QA work and leave comments. The learner's bank, login and edit controls are intentionally unavailable."
+        title={tr("Mentor workspace")}
+        eyebrow={tr("Assigned learners only")}
+        description={tr(
+          "Review QA work and leave comments. The learner's bank, login and edit controls are intentionally unavailable.",
+        )}
         actions={
           <Button
             variant="secondary"
@@ -154,15 +165,15 @@ export function MentorPanel() {
               void reload()
             }}
           >
-            Refresh assignments
+            {tr("Refresh assignments")}
           </Button>
         }
       />
       <ErrorText message={error || failure} />
       <Card className="p-5">
-        <Field label="Assigned learner">
+        <Field label={tr("Assigned learner")}>
           <select
-            aria-label="Assigned learner"
+            aria-label={tr("Assigned learner")}
             className={inputClass}
             value={learner}
             disabled={busy}
@@ -175,7 +186,7 @@ export function MentorPanel() {
               if (id) void load(id)
             }}
           >
-            <option value="">Select learner…</option>
+            <option value="">{tr("Select learner…")}</option>
             {data?.learners.map((l) => (
               <option value={l.id} key={l.id}>
                 {l.name} ({l.email})
@@ -184,26 +195,28 @@ export function MentorPanel() {
           </select>
         </Field>
         {data?.learners.length === 0 && (
-          <p className="mt-2 text-sm text-muted">No learner assigned.</p>
+          <p className="mt-2 text-sm text-muted">
+            {tr("No learner assigned.")}
+          </p>
         )}
       </Card>
       {review && (
         <>
           <Card className="p-5 space-y-3">
-            <h2 className="font-semibold">Leave QA feedback</h2>
+            <h2 className="font-semibold">{tr("Leave QA feedback")}</h2>
             <form className="space-y-3" onSubmit={comment}>
-              <Field label="QA artifact">
+              <Field label={tr("QA artifact")}>
                 <select
-                  aria-label="QA artifact"
+                  aria-label={tr("QA artifact")}
                   className={inputClass}
                   value={target}
                   onChange={(e) => setTarget(e.target.value)}
                   required
                   disabled={busy}
                 >
-                  <option value="">Select artifact…</option>
+                  <option value="">{tr("Select artifact…")}</option>
                   {sections.map(([label, key, type]) => (
-                    <optgroup key={key} label={label}>
+                    <optgroup key={key} label={tr(label)}>
                       {review.workspace[key].map((item) => (
                         <option key={item.id} value={type + ":" + item.id}>
                           {item.title}
@@ -213,7 +226,7 @@ export function MentorPanel() {
                   ))}
                 </select>
               </Field>
-              <Field label="Comment">
+              <Field label={tr("Comment")}>
                 <textarea
                   className={inputClass}
                   value={body}
@@ -224,14 +237,14 @@ export function MentorPanel() {
                 />
               </Field>
               <Button type="submit" disabled={busy || !target || !body.trim()}>
-                Post comment
+                {tr("Post comment")}
               </Button>
             </form>
           </Card>
           {sections.map(([label, key]) => (
             <Card className="p-5 space-y-3" key={key}>
               <h2 className="font-semibold">
-                {label} <Badge>{review.workspace[key].length}</Badge>
+                {tr(label)} <Badge>{review.workspace[key].length}</Badge>
               </h2>
               {review.workspace[key].map((item) => (
                 <details
@@ -264,7 +277,7 @@ export function MentorPanel() {
               ))}
             </Card>
           ))}
-          <h2 className="font-semibold">Feedback history</h2>
+          <h2 className="font-semibold">{tr("Feedback history")}</h2>
           <FeedbackList comments={review.comments} />
         </>
       )}

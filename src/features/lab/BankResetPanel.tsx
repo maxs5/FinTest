@@ -1,3 +1,4 @@
+import { useTranslation } from "../../i18n/Language"
 import { useRef, useState, type FormEvent } from "react"
 import { Button, Card, Field, inputClass } from "../../components/ui"
 import { api } from "./client"
@@ -8,6 +9,8 @@ type ResetResult = {
 }
 
 export function BankResetPanel({ onReset }: { onReset: () => Promise<void> }) {
+  const tr = useTranslation()
+
   const [open, setOpen] = useState(false)
   const [confirmation, setConfirmation] = useState("")
   const [pending, setPending] = useState(false)
@@ -51,21 +54,20 @@ export function BankResetPanel({ onReset }: { onReset: () => Promise<void> }) {
   }
   return (
     <Card className="p-5 space-y-3">
-      <h2 className="font-semibold">Reset training bank</h2>
+      <h2 className="font-semibold">{tr("Reset training bank")}</h2>
       <p className="text-sm text-muted">
-        Start with a new EUR 1000 account and empty recipient balance. Cards,
-        payments, transfers, exchange history, and active scenarios are cleared.
-        Your login, requirements, test cases, runs, bugs, releases and audit
-        evidence are preserved. Previous account and card IDs stop working.
+        {tr(
+          "Start with a new EUR 1000 account and empty recipient balance. Cards, payments, transfers, exchange history, and active scenarios are cleared. Your login, requirements, test cases, runs, bugs, releases and audit evidence are preserved. Previous account and card IDs stop working.",
+        )}
       </p>
       {!open && (
         <Button variant="danger" onClick={begin}>
-          Reset bank data
+          {tr("Reset bank data")}
         </Button>
       )}
       {open && (
         <form className="space-y-3" onSubmit={submit}>
-          <Field label="Type RESET to confirm">
+          <Field label={tr("Type RESET to confirm")}>
             <input
               className={inputClass}
               value={confirmation}
@@ -80,7 +82,7 @@ export function BankResetPanel({ onReset }: { onReset: () => Promise<void> }) {
               variant="danger"
               disabled={pending || confirmation !== "RESET"}
             >
-              {pending ? "Resetting…" : "Confirm bank reset"}
+              {pending ? tr("Resetting…") : tr("Confirm bank reset")}
             </Button>
             <Button
               type="button"
@@ -92,22 +94,23 @@ export function BankResetPanel({ onReset }: { onReset: () => Promise<void> }) {
                 setError("")
               }}
             >
-              Cancel
+              {tr("Cancel")}
             </Button>
           </div>
         </form>
       )}
       {error && (
         <p role="alert" className="text-sm text-danger">
-          {error}. Retry the same reset to verify its outcome.
+          {tr(error)}
+          {tr(". Retry the same reset to verify its outcome.")}
         </p>
       )}
       {result && (
         <p role="status" className="text-sm text-success">
           {result.replayed
-            ? "Previous reset confirmed."
-            : "Training bank reset."}{" "}
-          QA documentation preserved.
+            ? tr("Previous reset confirmed.")
+            : tr("Training bank reset.")}{" "}
+          {tr("QA documentation preserved.")}
         </p>
       )}
     </Card>

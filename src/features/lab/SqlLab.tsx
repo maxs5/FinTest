@@ -1,3 +1,4 @@
+import { useTranslation } from "../../i18n/Language"
 import { useEffect, useRef, useState } from "react"
 import {
   Badge,
@@ -35,6 +36,8 @@ const display = (value: unknown) =>
       ? JSON.stringify(value)
       : String(value)
 export function SqlLab() {
+  const tr = useTranslation()
+
   const [sql, setSql] = useState(sqlExamples[0].sql)
   const [info, setInfo] = useState<SnapshotInfo | null>(null)
   const [result, setResult] = useState<QueryResult | null>(null)
@@ -151,15 +154,17 @@ export function SqlLab() {
   return (
     <div className="space-y-5">
       <PageHeader
-        eyebrow="Developer tools"
-        title="SQL Lab"
-        description="Run real PostgreSQL SELECT queries in a private, in-memory browser database. Your own training balances, ledger, events and candidate evidence are captured from FinTest; SQL never reaches the cloud database."
+        eyebrow={tr("Developer tools")}
+        title={tr("SQL Lab")}
+        description={tr(
+          "Run real PostgreSQL SELECT queries in a private, in-memory browser database. Your own training balances, ledger, events and candidate evidence are captured from FinTest; SQL never reaches the cloud database.",
+        )}
         actions={
           <Button
             onClick={() => void load()}
             disabled={status === "loading" || status === "running"}
           >
-            {info ? "Refresh snapshot" : "Load snapshot"}
+            {info ? tr("Refresh snapshot") : tr("Load snapshot")}
           </Button>
         }
       />
@@ -167,36 +172,37 @@ export function SqlLab() {
         <div className="flex flex-wrap gap-2">
           <Badge tone={status === "ready" ? "success" : "neutral"}>
             {status === "ready"
-              ? "Snapshot ready"
+              ? tr("Snapshot ready")
               : status === "loading"
-                ? "Loading PostgreSQL"
+                ? tr("Loading PostgreSQL")
                 : status === "running"
-                  ? "Running SQL"
-                  : "No snapshot loaded"}
+                  ? tr("Running SQL")
+                  : tr("No snapshot loaded")}
           </Badge>
-          <Badge tone="info">Read-only · local browser</Badge>
+          <Badge tone="info">{tr("Read-only · local browser")}</Badge>
           {info && (
-            <Badge>Captured {new Date(info.capturedAt).toLocaleString()}</Badge>
+            <Badge>
+              {tr("Captured")} {new Date(info.capturedAt).toLocaleString()}
+            </Badge>
           )}
         </div>
         <p className="mt-2 text-sm text-muted">
-          The snapshot is not a live DB connection. Refresh after a bank
-          operation. Up to 100 newest records per table; credentials and other
-          workspaces are excluded. Queries are limited to one SELECT / WITH
-          statement and 200 displayed rows.
+          {tr(
+            "The snapshot is not a live DB connection. Refresh after a bank operation. Up to 100 newest records per table; credentials and other workspaces are excluded. Queries are limited to one SELECT / WITH statement and 200 displayed rows.",
+          )}
         </p>
         {info?.truncated.length ? (
           <p role="status" className="mt-2 text-sm text-danger">
-            Partial data: {info.truncated.join(", ")}. Do not treat totals as
-            complete history.
+            {tr("Partial data:")} {info.truncated.join(", ")}
+            {tr(". Do not treat totals as complete history.")}
           </p>
         ) : null}
       </Card>
       <div className="grid gap-4 xl:grid-cols-[minmax(240px,0.7fr)_minmax(0,1.6fr)]">
         <Card className="p-4">
-          <h2 className="font-semibold">Teaching schema</h2>
+          <h2 className="font-semibold">{tr("Teaching schema")}</h2>
           <p className="mt-1 text-xs text-muted">
-            Select a table to see its fields.
+            {tr("Select a table to see its fields.")}
           </p>
           <div className="mt-3 space-y-2">
             {Object.entries(sqlTables).map(([table, fields]) => (
@@ -206,7 +212,7 @@ export function SqlLab() {
               >
                 <summary className="cursor-pointer text-sm font-semibold">
                   {table}
-                  {info ? " · " + info.counts[table] + " rows" : ""}
+                  {info ? " · " + info.counts[table] + tr(" rows") : ""}
                 </summary>
                 <ul className="mt-2 space-y-1 text-xs text-muted">
                   {fields.split(/, (?=[a-z_]+ )/).map((field) => (
@@ -219,21 +225,21 @@ export function SqlLab() {
         </Card>
         <div className="min-w-0 space-y-4">
           <Card className="p-5">
-            <h2 className="font-semibold">Query editor</h2>
+            <h2 className="font-semibold">{tr("Query editor")}</h2>
             <div className="my-3 flex flex-wrap gap-2">
               {sqlExamples.map((x) => (
                 <Button
-                  key={x.title}
+                  key={tr(x.title)}
                   variant="secondary"
                   disabled={status === "running"}
                   onClick={() => setSql(x.sql)}
                 >
-                  {x.title}
+                  {tr(x.title)}
                 </Button>
               ))}
             </div>
             <textarea
-              aria-label="SQL query"
+              aria-label={tr("SQL query")}
               className={inputClass + " min-h-44 w-full font-mono text-sm"}
               maxLength={4000}
               value={sql}
@@ -245,32 +251,32 @@ export function SqlLab() {
               onClick={run}
               disabled={status !== "ready" || !sql.trim()}
             >
-              Run query
+              {tr("Run query")}
             </Button>
             {error && (
               <p
                 role="alert"
                 className="mt-3 break-words rounded-xl bg-danger-soft p-3 text-sm text-danger"
               >
-                {error}
+                {tr(error)}
               </p>
             )}
           </Card>
           <Card className="p-4">
-            <h2 className="font-semibold">Query result</h2>
+            <h2 className="font-semibold">{tr("Query result")}</h2>
             {!result ? (
               <p className="mt-2 text-sm text-muted">
-                Results will appear here.
+                {tr("Results will appear here.")}
               </p>
             ) : (
               <>
                 <p role="status" className="my-2 text-sm text-muted">
-                  {result.rows.length} row(s)
-                  {result.truncated ? " · first 200 only" : ""}
+                  {result.rows.length} {tr("row(s)")}
+                  {result.truncated ? tr(" · first 200 only") : ""}
                 </p>
                 <div className="max-h-[30rem] overflow-auto">
                   <table
-                    aria-label="SQL result"
+                    aria-label={tr("SQL result")}
                     className="w-full border-collapse text-left text-sm"
                   >
                     <thead>

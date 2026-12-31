@@ -1,3 +1,4 @@
+import { useTranslation, LanguageContext } from "./i18n/Language"
 import {
   Component,
   Suspense,
@@ -89,17 +90,19 @@ function usePageNavigation(): [PageId, (page: PageId) => void] {
 }
 
 function PageLoader() {
+  const tr = useTranslation()
+
   return (
     <div
       className="grid min-h-[60vh] place-items-center"
       role="status"
       aria-live="polite"
-      aria-label="Loading page"
+      aria-label={tr("Loading page")}
     >
       <div className="text-center">
         <div className="mx-auto size-9 animate-spin rounded-full border-2 border-line border-t-accent-strong" />
         <p className="mt-3 text-sm font-semibold text-muted">
-          Loading workspace…
+          {tr("Loading workspace…")}
         </p>
       </div>
     </div>
@@ -115,6 +118,8 @@ type ErrorBoundaryState = {
 }
 
 class AppErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundaryState> {
+  static contextType = LanguageContext
+  declare context: import("react").ContextType<typeof LanguageContext>
   state: ErrorBoundaryState = { hasError: false }
 
   static getDerivedStateFromError(): ErrorBoundaryState {
@@ -137,15 +142,16 @@ class AppErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundaryState>
             <AlertTriangle size={24} />
           </div>
           <h1 className="mt-5 font-display text-2xl font-semibold">
-            Something went wrong
+            {this.context.t("Something went wrong")}
           </h1>
           <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-muted">
-            FinTest recovered the application shell. Retry the current view
-            before refreshing the entire page.
+            {this.context.t(
+              "FinTest recovered the application shell. Retry the current view before refreshing the entire page.",
+            )}
           </p>
           <Button className="mt-6" onClick={() => window.location.reload()}>
             <RefreshCw size={16} />
-            Reload application
+            {this.context.t("Reload application")}
           </Button>
         </Card>
       </main>
@@ -154,6 +160,8 @@ class AppErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundaryState>
 }
 
 export default function App() {
+  const tr = useTranslation()
+
   const [user, setUser] = useState<User | null>(null)
   const [checking, setChecking] = useState(true)
   const [sessionError, setSessionError] = useState("")
@@ -209,19 +217,19 @@ export default function App() {
       user.role === "ADMIN" ? (
         <TeamAdminPanel />
       ) : (
-        <p role="alert">Access denied.</p>
+        <p role="alert">{tr("Access denied.")}</p>
       ),
     mentor:
       user.role === "MENTOR" ? (
         <MentorPanel />
       ) : (
-        <p role="alert">Access denied.</p>
+        <p role="alert">{tr("Access denied.")}</p>
       ),
     "mentor-feedback":
       !user.role || user.role === "LEARNER" ? (
         <MentorFeedback />
       ) : (
-        <p role="alert">Access denied.</p>
+        <p role="alert">{tr("Access denied.")}</p>
       ),
   }
 
