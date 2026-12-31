@@ -1,3 +1,4 @@
+import { useWorkspaceTarget } from "./useWorkspaceTarget"
 import { useTranslation } from "../../i18n/Language"
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react"
 import { BankResetPanel } from "./BankResetPanel"
@@ -75,6 +76,7 @@ export function LiveAccounts({
 
   const { data, error, loading, reload } =
     useRead<AccountsPayload>("/api/accounts")
+  useWorkspaceTarget(Boolean(data) && !loading)
   const [bankGeneration, setBankGeneration] = useState(0)
   async function refreshAfterReset() {
     await reload()
@@ -103,7 +105,7 @@ export function LiveAccounts({
       {loading && <p role="status">{tr("Loading accounts…")}</p>}
       <div className="grid gap-4 md:grid-cols-2">
         {data?.accounts.map((a) => (
-          <Card className="p-6" key={a.id}>
+          <Card className="p-6 scroll-mt-20" key={a.id} id={"item-" + a.id}>
             <div className="flex justify-between">
               <h2 className="font-semibold">{tr("Training account")}</h2>
               <Badge tone={a.status === "ACTIVE" ? "success" : "warning"}>

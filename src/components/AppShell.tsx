@@ -1,11 +1,9 @@
 import { useTranslation, LanguageSwitch } from "../i18n/Language"
 import {
   Activity,
-  Bell,
   BookOpenCheck,
   Boxes,
   Bug,
-  ChevronDown,
   CircleGauge,
   Code2,
   CreditCard,
@@ -15,9 +13,10 @@ import {
   Landmark,
   Menu,
   PanelLeftClose,
+  PanelLeftOpen,
+  LogOut,
   ReceiptText,
   Rocket,
-  Search,
   Send,
   Settings,
   Server as ServerIcon,
@@ -29,8 +28,9 @@ import {
 } from "lucide-react"
 import { useState, type ReactNode } from "react"
 import { IconButton } from "./ui"
+import { WorkspaceSearch, WorkspaceNotifications } from "./WorkspaceToolbar"
 
-export type PageId = "overview" | "accounts" | "activity" | "transfer" | "cards" | "payments" | "exchange" | "qa-dashboard" | "requirements" | "test-cases" | "test-runs" | "bugs" | "releases" | "api" | "environments" | "reports" | "logs" | "agent-qa" | "team-admin" | "mentor" | "mentor-feedback" | "events" | "practice" | "sql-lab"
+export type PageId = "overview" | "accounts" | "activity" | "transfer" | "cards" | "payments" | "exchange" | "qa-dashboard" | "requirements" | "test-cases" | "test-runs" | "bugs" | "releases" | "api" | "environments" | "reports" | "logs" | "agent-qa" | "team-admin" | "mentor" | "mentor-feedback" | "events" | "practice" | "sql-lab" | "settings"
 
 type NavItem = {
   id: PageId
@@ -132,7 +132,7 @@ export function AppShell({
   children,
 }: {
   active: PageId
-  onSelect: (id: PageId) => void
+  onSelect: (id: PageId, itemId?: string) => void
   onSignOut: () => void
   userName: string
   role?: "LEARNER" | "MENTOR" | "ADMIN"
@@ -141,16 +141,39 @@ export function AppShell({
   const tr = useTranslation()
 
   const [mobileOpen, setMobileOpen] = useState(false)
-  const select = (id: PageId) => {
-    onSelect(id)
+  const [collapsed, setCollapsed] = useState(false)
+  const teamItems: NavItem[] =
+    role === "ADMIN"
+      ? [{ id: "team-admin", label: "Team administration", icon: ShieldCheck }]
+      : role === "MENTOR"
+        ? [{ id: "mentor", label: "Mentor workspace", icon: BookOpenCheck }]
+        : [
+            {
+              id: "mentor-feedback",
+              label: "Mentor feedback",
+              icon: BookOpenCheck,
+            },
+          ]
+  const settingsItem: NavItem = {
+    id: "settings",
+    label: "Settings",
+    icon: Settings,
+  }
+  const select = (id: PageId, itemId?: string) => {
+    onSelect(id, itemId)
     setMobileOpen(false)
   }
 
   return (
     <div className="min-h-screen bg-canvas/75 text-ink">
       <aside
-        className={`fixed inset-y-0 left-0 z-40 flex w-72 flex-col border-r border-white/8 bg-sidebar/90 px-4 py-5 backdrop-blur-2xl transition-transform duration-300 lg:translate-x-0 ${
-          mobileOpen ? "translate-x-0" : "-translate-x-full"
+        aria-label={tr("Navigation sidebar")}
+        className={`fixed inset-y-0 left-0 z-40 flex w-72 flex-col border-r border-white/8 bg-sidebar/90 px-4 py-5 backdrop-blur-2xl transition-transform duration-300 ${
+          collapsed
+            ? "lg:-translate-x-full lg:invisible"
+            : "lg:translate-x-0 lg:visible"
+        } ${
+          mobileOpen ? "translate-x-0 visible" : "-translate-x-full invisible"
         }`}
       >
         <div className="flex items-center justify-between">
@@ -165,7 +188,7 @@ export function AppShell({
         </div>
 
         <div className="mt-6 rounded-xl border border-white/10 bg-white/5 p-2">
-          <button className="flex w-full items-center gap-3 rounded-lg px-2 py-2 text-left text-white hover:bg-white/5">
+          <div className="flex w-full items-center gap-3 rounded-lg px-2 py-2 text-left text-white">
             <div className="grid size-8 place-items-center rounded-lg bg-accent/20 text-accent">
               <ShieldCheck size={17} />
             </div>
@@ -175,8 +198,7 @@ export function AppShell({
                 {tr("QA training workspace")}
               </p>
             </div>
-            <ChevronDown size={15} className="text-sidebar-muted" />
-          </button>
+          </div>
         </div>
 
         <div className="scrollbar-hide mt-6 flex-1 space-y-6 overflow-y-auto pb-5">
@@ -194,31 +216,13 @@ export function AppShell({
           />
           <NavGroup
             title={tr("Team")}
-            items={
-              role === "ADMIN"
-                ? [
-                    {
-                      id: "team-admin",
-                      label: "Team administration",
-                      icon: ShieldCheck,
-                    },
-                  ]
-                : role === "MENTOR"
-                  ? [
-                      {
-                        id: "mentor",
-                        label: "Mentor workspace",
-                        icon: BookOpenCheck,
-                      },
-                    ]
-                  : [
-                      {
-                        id: "mentor-feedback",
-                        label: "Mentor feedback",
-                        icon: BookOpenCheck,
-                      },
-                    ]
-            }
+            items={teamItems}
+            active={active}
+            onSelect={select}
+          />
+          <NavGroup
+            title={tr("Personal workspace")}
+            items={[settingsItem]}
             active={active}
             onSelect={select}
           />
@@ -239,7 +243,7 @@ export function AppShell({
               {tr("Sign out")}
             </p>
           </div>
-          <Settings size={16} className="text-sidebar-muted" />
+          <LogOut size={16} className="text-sidebar-muted" />
         </button>
       </aside>
 
@@ -251,7 +255,7 @@ export function AppShell({
         />
       )}
 
-      <div className="lg:pl-72">
+      <div className={collapsed ? "lg:pl-0" : "lg:pl-72"}>
         <div className="sticky top-0 z-20 flex h-16 items-center gap-3 border-b border-line bg-white/80 px-4 backdrop-blur-2xl md:px-8">
           <button
             onClick={() => setMobileOpen(true)}
@@ -260,32 +264,38 @@ export function AppShell({
           >
             <Menu size={20} />
           </button>
-          <div className="hidden flex-1 items-center gap-2 text-muted md:flex">
-            <Search size={18} />
-            <input
-              className="w-full bg-transparent text-sm outline-none placeholder:text-muted"
-              placeholder={tr("Search accounts, tests, bugs…")}
-              aria-label={tr("Global search")}
-            />
-            <span className="rounded-md border border-line bg-panel px-2 py-1 text-[10px] font-semibold">
-              ⌘ K
-            </span>
-          </div>
+          <WorkspaceSearch
+            pages={[...bankNav, ...qaNav, ...teamItems, settingsItem].map(
+              ({ id, label }) => ({ page: id, label }),
+            )}
+            onSelect={select}
+          />
           <div className="ml-auto flex items-center gap-2">
             <LanguageSwitch />
-            <div className="hidden items-center gap-2 rounded-full bg-success-soft px-3 py-2 text-xs font-bold text-success sm:flex">
-              <span className="size-1.5 rounded-full bg-success" />
+            <button
+              type="button"
+              onClick={() => select("environments")}
+              className="hidden items-center gap-2 rounded-full border border-line bg-panel px-3 py-2 text-xs font-bold text-muted hover:bg-white sm:flex"
+            >
               {tr("Training environment")}
-            </div>
-            <IconButton label={tr("Notifications")} className="relative">
-              <Bell size={18} />
-              <span className="absolute right-2 top-2 size-1.5 rounded-full bg-danger" />
+            </button>
+            <WorkspaceNotifications onSelect={select} />
+            <IconButton
+              label={tr("Settings")}
+              onClick={() => select("settings")}
+            >
+              <Settings size={18} />
             </IconButton>
             <IconButton
-              label={tr("Collapse sidebar")}
+              label={collapsed ? tr("Expand sidebar") : tr("Collapse sidebar")}
               className="hidden lg:grid"
+              onClick={() => setCollapsed((c) => !c)}
             >
-              <PanelLeftClose size={18} />
+              {collapsed ? (
+                <PanelLeftOpen size={18} />
+              ) : (
+                <PanelLeftClose size={18} />
+              )}
             </IconButton>
           </div>
         </div>

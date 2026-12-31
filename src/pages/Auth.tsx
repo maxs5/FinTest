@@ -1,8 +1,9 @@
-import { useTranslation, LanguageSwitch } from "../i18n/Language"
+import { useTranslation } from "../i18n/Language"
 import {
   ArrowRight,
   CheckCircle2,
   Eye,
+  EyeOff,
   LockKeyhole,
   ShieldCheck,
   Sparkles,
@@ -19,6 +20,7 @@ export default function AuthPage({
   const tr = useTranslation()
 
   const [mode, setMode] = useState<"login" | "register">("login")
+  const [showPassword, setShowPassword] = useState(false)
   const [error, setError] = useState("")
   const [pending, setPending] = useState(false)
   const submit = async (event: FormEvent<HTMLFormElement>) => {
@@ -97,9 +99,6 @@ export default function AuthPage({
       </section>
       <main className="flex items-center justify-center bg-canvas p-5 sm:p-10">
         <div className="w-full max-w-md">
-          <div className="mb-4 flex justify-end">
-            <LanguageSwitch />
-          </div>
           <div className="mb-10 flex items-center gap-3 lg:hidden">
             <div className="grid size-10 place-items-center rounded-xl bg-sidebar font-display text-lg font-black text-accent">
               F
@@ -169,16 +168,23 @@ export default function AuthPage({
                 />
                 <input
                   className={`${inputClass} px-10`}
-                  type="password"
+                  type={showPassword ? "text" : "password"}
                   name="password"
                   required
                   minLength={8}
                   placeholder={tr("Practice password")}
                 />
-                <Eye
-                  className="absolute right-3.5 top-3.5 text-muted"
-                  size={17}
-                />
+                <button
+                  type="button"
+                  aria-label={
+                    showPassword ? tr("Hide password") : tr("Show password")
+                  }
+                  aria-pressed={showPassword}
+                  onClick={() => setShowPassword((v) => !v)}
+                  className="absolute right-2 top-2 rounded-lg p-1.5 text-muted hover:bg-canvas"
+                >
+                  {showPassword ? <EyeOff size={17} /> : <Eye size={17} />}
+                </button>
               </div>
             </Field>
             {mode === "register" && (

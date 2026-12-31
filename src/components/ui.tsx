@@ -51,14 +51,17 @@ export function IconButton({
 }
 
 export function Card({
+  id,
   children,
   className = "",
 }: {
+  id?: string
   children: ReactNode
   className?: string
 }) {
   return (
     <section
+      id={id}
       className={`glass-surface rounded-2xl border shadow-card ${className}`}
     >
       {children}

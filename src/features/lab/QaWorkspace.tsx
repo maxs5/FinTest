@@ -1,3 +1,4 @@
+import { useWorkspaceTarget } from "./useWorkspaceTarget"
 import { useTranslation } from "../../i18n/Language"
 import { useState, type FormEvent, type ReactNode } from "react"
 import {
@@ -170,16 +171,21 @@ const items = (
   }[],
 ) => rows.map((r) => ({ value: r.id, label: r.title }))
 function Item({
+  anchorId,
   title,
   detail,
   children,
 }: {
+  anchorId?: string
   title: string
   detail?: string
   children?: ReactNode
 }) {
   return (
-    <Card className="p-5 space-y-3">
+    <Card
+      id={anchorId ? "item-" + anchorId : undefined}
+      className="p-5 space-y-3 scroll-mt-20"
+    >
       <div>
         <h2 className="font-semibold break-words">{title}</h2>
         {detail && <p className="text-sm text-muted">{detail}</p>}
@@ -264,6 +270,7 @@ export function LiveQAWorkspace({ kind }: { kind: Kind }) {
   const tr = useTranslation()
 
   const read = useRead<Workspace>("/api/qa")
+  useWorkspaceTarget(Boolean(read.data) && !read.loading)
   const [pending, setPending] = useState(false),
     [error, setError] = useState(""),
     [notice, setNotice] = useState("")
@@ -425,6 +432,7 @@ export function LiveQAWorkspace({ kind }: { kind: Kind }) {
               {data.requirements.map((r) => (
                 <Item
                   key={r.id}
+                  anchorId={r.id}
                   title={r.title}
                   detail={
                     data.cases.filter((c) => c.requirement_id === r.id).length +
@@ -503,6 +511,7 @@ export function LiveQAWorkspace({ kind }: { kind: Kind }) {
               {data.cases.map((c) => (
                 <Item
                   key={c.id}
+                  anchorId={c.id}
                   title={c.title}
                   detail={
                     tr("Requirement: ") +
@@ -543,6 +552,7 @@ export function LiveQAWorkspace({ kind }: { kind: Kind }) {
               {data.releases.map((r) => (
                 <Item
                   key={r.id}
+                  anchorId={r.id}
                   title={r.title}
                   detail="Test plan only, does not deploy"
                 >
@@ -679,6 +689,7 @@ export function LiveQAWorkspace({ kind }: { kind: Kind }) {
               {data.runs.map((run) => (
                 <Item
                   key={run.id}
+                  anchorId={run.id}
                   title={run.title}
                   detail={
                     run.source +
@@ -771,6 +782,7 @@ export function LiveQAWorkspace({ kind }: { kind: Kind }) {
                 return (
                   <Item
                     key={b.id}
+                    anchorId={b.id}
                     title={b.title}
                     detail={original?.title ?? tr("Failed result")}
                   >

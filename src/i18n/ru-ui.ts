@@ -474,3 +474,36 @@ export const ruUi: Record<string, string> = {
   "Requirement:": "Требование:",
   "Not linked": "Нет связи",
 }
+Object.assign(ruUi, {
+  Settings: "Настройки",
+  "Personal workspace": "Личный кабинет",
+  "Expand sidebar": "Развернуть меню",
+  "Navigation sidebar": "Боковое меню",
+  "Search results": "Результаты поиска",
+  "Search workspace": "Поиск в кабинете",
+  "Close search": "Закрыть поиск",
+  "Loading search records…": "Загрузка записей для поиска…",
+  "Some workspace records could not be loaded.":
+    "Часть записей рабочего пространства не удалось загрузить.",
+  "No matches.": "Совпадений нет.",
+  "Close notifications": "Закрыть уведомления",
+  "Loading notifications…": "Загрузка уведомлений…",
+  "Open async events": "Открыть асинхронные события",
+  "Your current profile and working preferences. Changes never affect bank or QA data.":
+    "Ваш профиль и рабочие настройки. Изменения не затрагивают данные банка и QA.",
+  Profile: "Профиль",
+  "Interface language": "Язык интерфейса",
+  "Your choice is saved in this browser and applied to the interface after sign-in or reload.":
+    "Выбор сохраняется в этом браузере и применяется после входа или обновления.",
+  "Environment health": "Состояние окружения",
+  "Run a real API and database health check. No simulated green indicators.":
+    "Запустите реальную проверку API и базы данных. Без декоративных зелёных индикаторов.",
+  "Check connection": "Проверить подключение",
+  "API and database available": "API и база данных доступны",
+  "Health check failed": "Проверка доступности не прошла",
+})
+
+Object.assign(ruUi, {
+  "Show password": "Показать пароль",
+  "Hide password": "Скрыть пароль",
+})

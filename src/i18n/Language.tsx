@@ -59,8 +59,11 @@ export function LanguageSwitch() {
     <div
       role="group"
       aria-label="Language / Язык"
-      className="inline-flex shrink-0 rounded-lg border border-line bg-panel p-0.5 text-xs font-bold"
+      className="inline-flex shrink-0 items-center gap-0.5 rounded-lg border border-line bg-panel p-0.5 text-xs font-bold"
     >
+      <span className="hidden px-2 text-muted sm:inline">
+        {language === "ru" ? "Язык" : "Language"}
+      </span>
       {(["en", "ru"] as const).map((value) => (
         <button
           key={value}

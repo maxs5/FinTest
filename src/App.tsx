@@ -27,6 +27,7 @@ import {
   AgentQA,
 } from "./features/lab/PaymentPages"
 
+import { WorkspaceSettings } from "./features/lab/WorkspaceSettings"
 import { SqlLab } from "./features/lab/SqlLab"
 import { PracticeLab } from "./features/lab/PracticeLab"
 import { EventLab } from "./features/lab/EventLab"
@@ -59,6 +60,7 @@ const pageIds: PageId[] = [
   "events",
   "practice",
   "sql-lab",
+  "settings",
 ]
 
 function isPageId(value: string): value is PageId {
@@ -66,11 +68,14 @@ function isPageId(value: string): value is PageId {
 }
 
 function pageFromHash(hash: string): PageId {
-  const value = hash.replace(/^#\/?/, "")
+  const value = hash.replace(/^#\/?/, "").split("?")[0]
   return isPageId(value) ? value : "overview"
 }
 
-function usePageNavigation(): [PageId, (page: PageId) => void] {
+function usePageNavigation(): [PageId, (
+  page: PageId,
+  itemId?: string,
+) => void] {
   const [page, setPage] = useState<PageId>(() =>
     pageFromHash(window.location.hash),
   )
@@ -82,8 +87,9 @@ function usePageNavigation(): [PageId, (page: PageId) => void] {
     return () => window.removeEventListener("hashchange", handleHashChange)
   }, [])
 
-  const navigate = (nextPage: PageId) => {
-    window.location.hash = `/${nextPage}`
+  const navigate = (nextPage: PageId, itemId?: string) => {
+    window.location.hash =
+      `/${nextPage}` + (itemId ? "?item=" + encodeURIComponent(itemId) : "")
   }
 
   return [page, navigate]
@@ -213,6 +219,9 @@ export default function App() {
     events: <EventLab />,
     practice: <PracticeLab onNavigate={setPage} />,
     "sql-lab": <SqlLab />,
+    settings: (
+      <WorkspaceSettings user={user} onSignOut={() => void signOut()} />
+    ),
     "team-admin":
       user.role === "ADMIN" ? (
         <TeamAdminPanel />

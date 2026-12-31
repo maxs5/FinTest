@@ -27,3 +27,22 @@ test("I18N-01: every literal translation call and every exercise title/contract 
   for(const task of practiceTasks)for(const key of [task.title,task.area,task.level,task.objective,...task.contract,task.deliverable])check(key)
   for(const example of sqlExamples)check(example.title)
 })
+
+test("UI-CONTROLS-01: active pages have no button without an action and no dummy links",async()=>{
+  const files=["src/App.tsx","src/components/AppShell.tsx","src/components/WorkspaceToolbar.tsx","src/pages/Auth.tsx","src/i18n/Language.tsx",...(await readdir("src/features/lab")).filter(f=>f.endsWith(".tsx")).map(f=>"src/features/lab/"+f)]
+  for(const file of files){
+    const source=ts.createSourceFile(file,await readFile(file,"utf8"),ts.ScriptTarget.Latest,true,ts.ScriptKind.TSX)
+    function visit(n){
+      if(ts.isJsxOpeningElement(n)||ts.isJsxSelfClosingElement(n)){
+        const tag=n.tagName.getText(source),props=n.attributes.properties.filter(ts.isJsxAttribute)
+        const attr=name=>props.find(x=>x.name.getText(source)===name)
+        if(["button","Button","IconButton"].includes(tag)){
+          assert.ok(attr("onClick")||attr("type")?.initializer?.getText(source)==='"submit"',file+":"+source.getLineAndCharacterOfPosition(n.getStart(source)).line+" inactive button")
+        }
+        if(tag==="a")assert.ok(attr("href")&&attr("href").initializer?.getText(source)!=='"#"',file+" dummy anchor")
+      }
+      ts.forEachChild(n,visit)
+    }
+    visit(source)
+  }
+})
