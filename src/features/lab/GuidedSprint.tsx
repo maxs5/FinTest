@@ -314,7 +314,7 @@ export function GuidedSprint({
           <li>
             <strong>Kafka / Kibana</strong> —{" "}
             {tr(
-              "Run the actual local suites separately, inspect Kafka topic, partition and offset or Kibana Discover by Request ID. Their disposable fixtures and IDs are different from the hosted bank. Import the real JSON into this release if you want to track completion.",
+              "Run the integrated local correlation suite or the individual labs. In the integrated run, search the same source Request ID in Kibana and match real Kafka topic, partition and offset. Their disposable IDs differ from the hosted bank. Import the JSON into this release.",
             )}
             <div className="mt-2 flex flex-wrap gap-4">
               <a
@@ -332,6 +332,14 @@ export function GuidedSprint({
                 rel="noreferrer"
               >
                 Kibana
+              </a>
+              <a
+                className="underline"
+                href="https://github.com/maxs5/FinTest/blob/feat/fin-test-kafka-kibana-correlation/docs/kafka-kibana-correlation.md"
+                target="_blank"
+                rel="noreferrer"
+              >
+                {tr("Integrated correlation lab")}
               </a>
             </div>
             <p className="mt-2 text-xs text-muted">

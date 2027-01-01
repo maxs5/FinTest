@@ -40,7 +40,16 @@ const taskKey = z.string().regex(/^[A-Z]+-[0-9]{3}$/)
 const severity = z.enum(["LOW", "MEDIUM", "HIGH", "CRITICAL"])
 const reportSchema = z.object({
   runId: id,
-  suite: z.enum(["regression", "browser", "mcp", "kafka", "logs"]),
+  suite: z.enum([
+    "regression",
+    "browser",
+    "mcp",
+    "kafka",
+    "logs",
+    "performance",
+    "security",
+    "correlation",
+  ]),
   environment: z.literal("local-disposable-pglite"),
   checks: z
     .array(
@@ -49,6 +58,7 @@ const reportSchema = z.object({
         status: z.enum(["passed", "failed", "skipped"]),
         durationMs: z.number().min(0).max(2147483647).nullable().optional(),
         error: z.string().max(2000).optional(),
+        evidence: z.string().max(2000).optional(),
       }),
     )
     .min(1)

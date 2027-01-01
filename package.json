@@ -41,6 +41,8 @@
     "test:security-guard": "node --test tests/security-guard.test.mjs",
     "qa:performance": "node --experimental-transform-types scripts/performance-lab.mjs",
     "test:performance-guard": "node --test tests/performance-guard.test.mjs",
+    "lab:correlation": "node --experimental-transform-types scripts/kafka-lab.mjs --correlate",
+    "test:correlation-guard": "node --test tests/correlation-guard.test.mjs",
     "lab:kafka": "node --experimental-transform-types scripts/kafka-lab.mjs",
     "test:kafka-guard": "node --experimental-transform-types --test tests/kafka-guard.test.mjs",
     "lab:logs": "node --experimental-transform-types scripts/log-lab.mjs",

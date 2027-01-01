@@ -60,7 +60,8 @@ export async function openElasticLab({elasticUrl,kibanaUrl}={}){
     "@timestamp":{type:"date"},runId:{type:"keyword"},requestId:{type:"keyword"},sourceRequestId:{type:"keyword"},operationId:{type:"keyword"},eventId:{type:"keyword"},
     component:{type:"keyword"},action:{type:"keyword"},level:{type:"keyword"},message:{type:"text"},
     httpStatus:{type:"integer"},method:{type:"keyword"},route:{type:"keyword"},durationMs:{type:"integer"},errorCode:{type:"keyword"},
-    resultStatus:{type:"keyword"},attempt:{type:"integer"},responseLost:{type:"boolean"},replayed:{type:"boolean"}
+    resultStatus:{type:"keyword"},attempt:{type:"integer"},responseLost:{type:"boolean"},replayed:{type:"boolean"},
+    brokerRunId:{type:"keyword"},topic:{type:"keyword"},partition:{type:"integer"},offset:{type:"keyword"},committedOffset:{type:"keyword"},phase:{type:"keyword"}
   }
   async function create(){
     await es("/"+index,"PUT",{settings:{number_of_shards:1,number_of_replicas:0},mappings:{dynamic:"strict",properties:props}})

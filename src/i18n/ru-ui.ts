@@ -1,5 +1,22 @@
 // Presentation strings only; API values and user content remain unchanged.
 export const ruUi: Record<string, string> = {
+  "HTTP → Kafka → Kibana correlation":
+    "Сквозная трассировка HTTP → Kafka → Kibana",
+  "Follow the same synthetic operation through real broker records, HTTP responses and indexed logs. The three services run locally, never on the hosted bank.":
+    "Проследите одну учебную операцию через реальные сообщения брокера, HTTP-ответы и записи в индексе. Все три сервиса работают локально, не в облачном банке.",
+  "Correlation lab setup and evidence":
+    "Настройка и доказательства сквозной трассировки",
+  "Load local correlation JSON report":
+    "Загрузить локальный JSON-отчёт трассировки",
+  "Invalid or incomplete correlation report.":
+    "Некорректный или неполный отчёт трассировки.",
+  "Indexed documents": "Записей в индексе",
+  "Open the Data View in your running local Kibana before stopping the stack. IDs cannot be searched in the hosted bank.":
+    "Откройте Data View в работающей локальной Kibana до остановки стека. Эти идентификаторы нельзя искать в облачном банке.",
+  "Run the integrated local correlation suite or the individual labs. In the integrated run, search the same source Request ID in Kibana and match real Kafka topic, partition and offset. Their disposable IDs differ from the hosted bank. Import the JSON into this release.":
+    "Запустите общий локальный набор трассировки или отдельные лаборатории. В общем прогоне найдите один source Request ID в Kibana и сопоставьте Kafka topic, partition и offset. Их одноразовые ID отличаются от облачного банка. Импортируйте JSON в этот релиз.",
+  "Integrated correlation lab": "Сквозная трассировка",
+
   "Start here": "Начните здесь",
   "Guided QA sprint": "Практический QA-спринт",
   "Work like a tester on a release: investigate, design tests, collect facts, report real defects, retest and automate. No hidden answers.":

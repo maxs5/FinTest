@@ -4,15 +4,19 @@ import assert from "node:assert/strict"
 import { setTimeout as delay } from "node:timers/promises"
 import { openDisposableBank } from "./disposable-bank.mjs"
 import { localBroker,openKafkaBroker } from "./kafka/broker.mjs"
+import { openElasticLab } from "./observability/elastic.mjs"
+import { collectKafkaCorrelation,correlateKafka } from "./observability/kafka-correlation.mjs"
 
-const keepTopics=process.argv.slice(2).includes("--keep-topics")
-if(process.argv.slice(2).some(x=>x!=="--keep-topics"))throw Error("Usage: pnpm lab:kafka [--keep-topics]")
+const args=process.argv.slice(2),keepTopics=args.includes("--keep-topics"),correlation=args.includes("--correlate"),keepIndex=args.includes("--keep-index")
+if(args.some(x=>!["--keep-topics","--correlate","--keep-index"].includes(x))||(keepIndex&&!correlation))throw Error("Usage: pnpm lab:kafka [--keep-topics] [--correlate [--keep-index]]")
+if(correlation&&["VERCEL","VERCEL_ENV","FINTEST_ENVIRONMENT","DATABASE_URL","DB_URL","NEON_DATABASE_URL"].some(k=>process.env[k]))throw Error("Correlation lab requires a disposable local fixture")
 const address=localBroker(process.env.FINTEST_KAFKA_BROKER).address
 const checks=[]
 const check=(id,condition)=>{checks.push({id,status:condition?"PASSED":"FAILED"});assert.ok(condition,id)}
-let bank,bus,failure
+let bank,bus,failure,lab
 const outcome={environment:"local-disposable-pglite",transport:"Apache Kafka",status:"FAILED",checks}
 try{
+  if(correlation)lab=await openElasticLab({elasticUrl:process.env.FINTEST_ELASTIC_URL,kibanaUrl:process.env.FINTEST_KIBANA_URL})
   bus=await openKafkaBroker(address,keepTopics)
   Object.assign(outcome,{runId:bus.runId,broker:bus.broker,clusterId:bus.clusterId,topics:bus.topics,consumerGroup:bus.group,records:bus.records,keepTopics})
   bank=await openDisposableBank()
@@ -88,9 +92,14 @@ try{
     check("KAFKA-08_COMMITTED_OFFSET_"+kind.toUpperCase(),last&&actual===last.committedOffset)
   }
   check("KAFKA-09_BANK_BALANCE_UNCHANGED_BY_CONSUMER",JSON.stringify(await balances())===JSON.stringify(initial))
+  const successTrace=(await api("/api/trace?requestId="+successful.source_request_id)).data
+  const projection=collectKafkaCorrelation({bank,bus,events:[successful,failing],traces:[successTrace,trace],requeueRequestId:requeue.meta.requestId})
+  outcome.projection={documentCount:projection.documents.length,sourceRequestId:projection.source,workerRequestId:projection.worker}
+  if(correlation)outcome.correlation=await correlateKafka({bus,lab,projection,check})
   outcome.status="PASSED"
 }catch(e){outcome.error=String(e.message);process.exitCode=1}
 finally{
+  if(lab){outcome.cleanup=await lab.close(keepIndex);if(outcome.cleanup.status==="INCOMPLETE"){outcome.status="FAILED";outcome.error="Correlation cleanup incomplete";process.exitCode=1}}
   if(bus)await bus.close()
   if(bank)await bank.close()
   console.log(JSON.stringify(outcome,null,2))

@@ -25,6 +25,7 @@ jobs:
       - run: pnpm test:logs-guard
       - run: pnpm test:performance-guard
       - run: pnpm test:security-guard
+      - run: pnpm test:correlation-guard
       - name: Execute disposable security checks
         run: node scripts/qa-agent.mjs run security > qa-security-report.json
       - uses: actions/upload-artifact@v4
@@ -76,7 +77,7 @@ jobs:
             qa-custom-plan.json
           if-no-files-found: ignore
   kafka-lab:
-    if: github.event_name == 'workflow_dispatch' || startsWith(github.ref_name, 'feat/fin-test-kafka-')
+    if: github.event_name == 'workflow_dispatch' || (startsWith(github.ref_name, 'feat/fin-test-kafka-') && !startsWith(github.ref_name, 'feat/fin-test-kafka-kibana-'))
     runs-on: ubuntu-latest
     timeout-minutes: 8
     steps:
@@ -108,9 +109,9 @@ jobs:
           if-no-files-found: ignore
   logs-lab:
     # Run the resource-intensive, free local stack only for the log lab branch.
-    if: startsWith(github.ref_name, 'feat/fin-test-kibana-')
+    if: startsWith(github.ref_name, 'feat/fin-test-kibana-') || startsWith(github.ref_name, 'feat/fin-test-kafka-kibana-')
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -143,7 +144,34 @@ jobs:
           rm "$kb"
           echo "ELASTIC_HOME=$RUNNER_TEMP/elasticsearch-9.6.0" >> "$GITHUB_ENV"
           echo "KIBANA_HOME=$RUNNER_TEMP/kibana-9.6.0" >> "$GITHUB_ENV"
+      - uses: actions/setup-java@v4
+        if: startsWith(github.ref_name, 'feat/fin-test-kafka-kibana-')
+        with:
+          distribution: temurin
+          java-version: "21"
+      - name: Get pinned Kafka for correlation lab
+        if: startsWith(github.ref_name, 'feat/fin-test-kafka-kibana-')
+        run: |
+          curl --fail --location --max-time 120 -o "$RUNNER_TEMP/kafka.tgz" https://archive.apache.org/dist/kafka/4.4.0/kafka_2.13-4.4.0.tgz
+          echo "f5ceba8a265ab6bb2d68362b1f6859a95e15d60ef92ba83b43fdf065b557dc18e98d6383c15b9977320e25b3a2c8b6f11decb17b0fa6c0f163423793a0eb95cb  $RUNNER_TEMP/kafka.tgz" | sha512sum -c -
+          tar -xzf "$RUNNER_TEMP/kafka.tgz" -C "$RUNNER_TEMP"
+          rm "$RUNNER_TEMP/kafka.tgz"
+          echo "KAFKA_HOME=$RUNNER_TEMP/kafka_2.13-4.4.0" >> "$GITHUB_ENV"
+      - name: Run real Kafka, Elasticsearch and Kibana correlation
+        if: startsWith(github.ref_name, 'feat/fin-test-kafka-kibana-')
+        run: |
+          if ! bash scripts/kafka/run-local.sh --correlate > qa-correlation-report.json; then
+            cat qa-correlation-report.json
+            exit 1
+          fi
+      - uses: actions/upload-artifact@v4
+        if: always() && startsWith(github.ref_name, 'feat/fin-test-kafka-kibana-')
+        with:
+          name: qa-correlation-report
+          path: qa-correlation-report.json
+          if-no-files-found: ignore
       - name: Run Elasticsearch and Kibana on Basic
+        if: startsWith(github.ref_name, 'feat/fin-test-kibana-')
         run: |
           if ! bash scripts/observability/run-local.sh > qa-logs-report.json; then
             cat qa-logs-report.json

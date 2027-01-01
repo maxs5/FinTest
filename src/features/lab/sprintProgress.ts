@@ -49,16 +49,19 @@ export function sprintProgress(
   const linkedImportedResults = workspace.results.filter(
     (r) => r.case_id && caseIds.has(r.case_id) && importedRunIds.has(r.run_id),
   )
-  const importedSuites = ["kafka", "logs", "security", "performance"].map(
-    (suite) => ({
-      suite,
-      count: runs.filter(
-        (r) =>
-          r.source === "IMPORTED" &&
-          r.title === "Imported " + suite + " report",
-      ).length,
-    }),
-  )
+  const importedSuites = [
+    "kafka",
+    "logs",
+    "security",
+    "performance",
+    "correlation",
+  ].map((suite) => ({
+    suite,
+    count: runs.filter(
+      (r) =>
+        r.source === "IMPORTED" && r.title === "Imported " + suite + " report",
+    ).length,
+  }))
   return {
     release,
     requirement,

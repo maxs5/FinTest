@@ -41,3 +41,10 @@
 
 ### Guided QA Sprint
 - Реальный scoped прогресс QA Workspace, старт с Overview, практический Postman/SQL/trace, Kafka/Kibana local, обучение баг-репортам и агентам. [Инструкция](docs/guided-sprint.md).
+
+### Сквозная корреляция Kafka и Kibana
+- Один disposable bank, реальный брокер и Basic log stack, общий Request ID, evidence и локальный MCP. [Инструкция](docs/kafka-kibana-correlation.md).
+
+### Финальные задачи (после основных этапов)
+- Полная пользовательская инструкция: банковские операции, ручной QA, Postman, SQL, Kafka/Kibana, автотесты и агенты.
+- Учебный баланс 100 000: уточнить валюту и схему (пополнение или стартовый баланс), сохранить изоляцию и согласовать reset. Не менять текущие данные до этой задачи.

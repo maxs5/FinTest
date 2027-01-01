@@ -28,7 +28,7 @@ export async function openKafkaBroker(address,keepTopics=false){
   async function publish(kind,event){
     assert.ok(Object.hasOwn(topics,kind),"Unknown topic")
     const [meta]=await producer.send({topic:topics[kind],acks:-1,messages:[{key:event.eventId,value:JSON.stringify(event),headers:{sourceRequestId:event.sourceRequestId}}]})
-    records.push({action:"produced",topic:meta.topicName,partition:meta.partition,offset:meta.baseOffset,eventId:event.eventId,sourceRequestId:event.sourceRequestId,attempt:event.attempt})
+    records.push({timestamp:new Date().toISOString(),phase:event.phase,action:"produced",topic:meta.topicName,partition:meta.partition,offset:meta.baseOffset,eventId:event.eventId,sourceRequestId:event.sourceRequestId,attempt:event.attempt})
   }
   async function start(handle,onError){
     await consumer.connect()
@@ -44,7 +44,7 @@ export async function openKafkaBroker(address,keepTopics=false){
         // Process DB or publish the retry/DLQ first, then commit the next offset.
         const next=(BigInt(message.offset)+1n).toString()
         await consumer.commitOffsets([{topic,partition,offset:next}])
-        records.push({action:"consumed",topic,partition,offset:message.offset,committedOffset:next,eventId:event.eventId,sourceRequestId:event.sourceRequestId,attempt:event.attempt,...outcome})
+        records.push({timestamp:new Date().toISOString(),phase:event.phase,action:"consumed",topic,partition,offset:message.offset,committedOffset:next,eventId:event.eventId,sourceRequestId:event.sourceRequestId,attempt:event.attempt,...outcome})
       }catch(e){onError(e);throw e}
     }})
   }

@@ -3,7 +3,8 @@
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 KEEP_OPEN=false
-case "${1:-}" in "") ;; --keep-open) KEEP_OPEN=true ;; *) echo "Usage: run-local.sh [--keep-open]" >&2; exit 2 ;; esac
+CORRELATION=false
+case "${1:-}" in "") ;; --keep-open) KEEP_OPEN=true ;; --correlation) CORRELATION=true ;; --correlation-keep-open) CORRELATION=true; KEEP_OPEN=true ;; *) echo "Usage: run-local.sh [--keep-open|--correlation|--correlation-keep-open]" >&2; exit 2 ;; esac
 [[ "$#" -le 1 ]] || exit 2
 : "${ELASTIC_HOME:?Set ELASTIC_HOME to verified Elasticsearch 9.6.0}"
 : "${KIBANA_HOME:?Set KIBANA_HOME to verified Kibana 9.6.0}"
@@ -72,11 +73,20 @@ wait_service "$kpid" "http://127.0.0.1:15601/api/status" "$DIR/kibana.log" "kiba
 cd "$ROOT"
 export FINTEST_ELASTIC_URL="http://127.0.0.1:19200" FINTEST_KIBANA_URL="http://127.0.0.1:15601"
 if [[ "$KEEP_OPEN" == true ]]; then
-  node --experimental-transform-types scripts/log-lab.mjs --keep-index
+  if [[ "$CORRELATION" == true ]]; then
+    node scripts/qa-agent.mjs run correlation --keep
+  else
+    node --experimental-transform-types scripts/log-lab.mjs --keep-index
+  fi
   echo "Open http://127.0.0.1:15601/app/discover; stop with Ctrl+C" >&2
   while kill -0 "$epid" 2>/dev/null && kill -0 "$kpid" 2>/dev/null; do sleep 5; done
   exit 1
 else
-  node scripts/qa-agent.mjs run logs
-  node --experimental-transform-types --test tests/logs-mcp.test.mjs >&2
+  if [[ "$CORRELATION" == true ]]; then
+    node scripts/qa-agent.mjs run correlation
+    node --experimental-transform-types --test tests/correlation-mcp.test.mjs >&2
+  else
+    node scripts/qa-agent.mjs run logs
+    node --experimental-transform-types --test tests/logs-mcp.test.mjs >&2
+  fi
 fi
