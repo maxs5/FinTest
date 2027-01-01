@@ -39,6 +39,10 @@ import { TeamAdminPanel } from "./features/lab/TeamAdminPanel"
 import { MentorPanel, MentorFeedback } from "./features/lab/MentorPanel"
 import { LiveQAWorkspace } from "./features/lab/QaWorkspace"
 
+const GuidedSprint = lazy(async () => ({
+  default: (await import("./features/lab/GuidedSprint")).GuidedSprint,
+}))
+
 const TestDesignLab = lazy(async () => ({
   default: (await import("./features/lab/TestDesignLab")).TestDesignLab,
 }))
@@ -70,6 +74,7 @@ const pageIds: PageId[] = [
   "candidate",
   "custom-automation",
   "test-design",
+  "guided-sprint",
   "sql-lab",
   "settings",
   "trace",
@@ -210,7 +215,13 @@ export default function App() {
   }
 
   const pages: Record<PageId, ReactNode> = {
-    overview: <LiveAccounts overview onTransfer={() => setPage("transfer")} />,
+    overview: (
+      <LiveAccounts
+        overview
+        onTransfer={() => setPage("transfer")}
+        onSprint={() => setPage("guided-sprint")}
+      />
+    ),
     accounts: <LiveAccounts onTransfer={() => setPage("transfer")} />,
     activity: <LiveTransactions />,
     transfer: <LiveTransfer />,
@@ -233,6 +244,7 @@ export default function App() {
     candidate: <BlindCandidateLab role={user.role} />,
     "custom-automation": <CustomAutomation />,
     "test-design": <TestDesignLab />,
+    "guided-sprint": <GuidedSprint userId={user.id} onNavigate={setPage} />,
     "sql-lab": <SqlLab />,
     settings: (
       <WorkspaceSettings user={user} onSignOut={() => void signOut()} />

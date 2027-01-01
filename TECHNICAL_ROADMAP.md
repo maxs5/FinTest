@@ -38,3 +38,6 @@
 
 ### Security QA Lab
 - Фиксированная локальная security-регрессия, HTTP evidence и импорт QA. [Инструкция](docs/security-lab.md).
+
+### Guided QA Sprint
+- Реальный scoped прогресс QA Workspace, старт с Overview, практический Postman/SQL/trace, Kafka/Kibana local, обучение баг-репортам и агентам. [Инструкция](docs/guided-sprint.md).

@@ -1,0 +1,182 @@
+{
+  "info": {
+    "name": "FinTest QA — guided sprint (synthetic)",
+    "description": "Manual training requests. Default local disposable lab. Send individual requests, never run all: sign-in and transfer require deliberate input. No saved credentials or tokens. If changing baseUrl, use only the authorized FinTest QA instance and your own synthetic profile. Compare actual responses to OpenAPI.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://127.0.0.1:4174",
+      "type": "string"
+    },
+    {
+      "key": "requestId",
+      "value": "",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "01 Health / build",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/api/health",
+        "description": "Confirm environment and commit before using this API."
+      },
+      "response": []
+    },
+    {
+      "name": "02 Sign in (manual only)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/api/auth",
+        "description": "Fill your own synthetic .test learner email/password locally in the request body. Never save or share actual credentials. Postman cookie jar must be enabled.",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"action\": \"login\",\n  \"email\": \"\",\n  \"password\": \"\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "03 Current session",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/api/auth",
+        "description": "Verify the signed-in learner, 200; anonymous session is 401."
+      },
+      "response": []
+    },
+    {
+      "name": "04 Accounts",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/api/accounts",
+        "description": "Compare own account balances and synthetic recipient IDs."
+      },
+      "response": []
+    },
+    {
+      "name": "05 Transactions",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/api/transactions",
+        "description": "Compare ledger entries and amounts."
+      },
+      "response": []
+    },
+    {
+      "name": "06 Transfer (manual only; blank fields prevent debit)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/api/transfers",
+        "description": "Send only after intentionally filling your own source/recipient identifiers, amount and unique idempotency key on a disposable or authorized synthetic account. Verify ledger and balance. Do not use Collection Runner for this item.",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"sourceAccountId\": \"\",\n  \"destinationAccountId\": \"\",\n  \"amount\": \"\",\n  \"idempotencyKey\": \"\",\n  \"description\": \"QA sprint\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "07 Events",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/api/events",
+        "description": "Read own outbox event and notification evidence; hosted PostgreSQL outbox is not Kafka."
+      },
+      "response": []
+    },
+    {
+      "name": "08 Trace by Request ID",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/api/trace?requestId={{requestId}}",
+        "description": "Set exact Request ID from the operation you observed. Match source/consumer and ledger; empty/unknown evidence is not an automatic failure."
+      },
+      "response": []
+    },
+    {
+      "name": "09 Audit logs by Request ID",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/api/logs?requestId={{requestId}}",
+        "description": "Filter own audit by exact Request ID. This endpoint is not Kibana."
+      },
+      "response": []
+    }
+  ]
+}

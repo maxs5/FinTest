@@ -1,5 +1,59 @@
 // Presentation strings only; API values and user content remain unchanged.
 export const ruUi: Record<string, string> = {
+  "Start here": "Начните здесь",
+  "Guided QA sprint": "Практический QA-спринт",
+  "Work like a tester on a release: investigate, design tests, collect facts, report real defects, retest and automate. No hidden answers.":
+    "Работайте как тестировщик на релизе: исследуйте, проектируйте проверки, собирайте факты, оформляйте дефекты, ретестируйте и автоматизируйте. Без скрытых ответов.",
+  "Sprint brief": "Задача от тимлида",
+  "Team lead: verify the banking release candidate against its published contract. Choose your own scenarios and boundaries. Do not assume every failure is a defect or every 200 is correct.":
+    "Тимлид: проверьте релиз-кандидат банка по опубликованному контракту. Самостоятельно выберите сценарии и границы. Не каждый отказ — дефект, и не каждый 200 — корректный результат.",
+  "Use only synthetic data. Candidate releases have independent state; bank SQL, Kafka and Kibana labs are a separate backend exercise, not evidence of the same candidate.":
+    "Используйте только учебные данные. У версий кандидата отдельное состояние. SQL банка, Kafka и Kibana — отдельное backend-упражнение, а не доказательства по тому же кандидату.",
+  "Select your sprint scope": "Выберите область спринта",
+  "Select one existing release plan and requirement. Progress uses only those stored QA records; it is not a grade or release sign-off.":
+    "Выберите план релиза и требование. Прогресс учитывает только связанные сохранённые QA-записи; это не оценка и не решение о выпуске.",
+  "Choose release": "Выберите релиз",
+  "Choose requirement": "Выберите требование",
+  "New sprint release name": "Название нового плана спринта",
+  "Create sprint plan": "Создать план спринта",
+  "Release plans": "Планы релизов",
+  "Analyze the requirement": "Анализ требования",
+  "Read the candidate contract. Write expected behavior, unknowns and questions before testing.":
+    "Изучите контракт кандидата. До тестирования запишите ожидаемое поведение, неизвестные условия и вопросы.",
+  "Design test cases": "Проектирование тест-кейсов",
+  "Apply boundaries, equivalence classes, state transitions or decision tables. Link cases to the selected requirement.":
+    "Примените границы, классы эквивалентности, переходы состояний или таблицы решений. Свяжите кейсы с выбранным требованием.",
+  "Linked cases": "Связанные кейсы",
+  "Run tests and record facts": "Выполнение тестов и фиксация фактов",
+  "Create a manual test run for the selected release. Compare status, response and expected behavior; record evidence and Request ID.":
+    "Создайте ручной прогон для выбранного релиза. Сравните статус, ответ и ожидаемое поведение; зафиксируйте доказательства и Request ID.",
+  "Manual runs": "Ручные прогоны",
+  "Recorded results with evidence": "Результаты с доказательствами",
+  "Report and retest defects": "Баг-репорты и ретест",
+  "If observed behavior differs, report the defect with reproducible steps. Retest on the next candidate only after a fix; reopen if still failing.":
+    "При расхождении оформите дефект с воспроизводимыми шагами. После исправления выполните ретест на следующем кандидате; переоткройте, если ошибка осталась.",
+  "Documented failures": "Оформленные расхождения",
+  "Verified retests": "Подтверждённые ретесты",
+  "Automate and compare releases": "Автоматизация и сравнение релизов",
+  "Use an agent to design a bounded scenario, execute it, inspect evidence and import it to a linked case. Compare release readiness and gaps; imported JSON is supplied evidence.":
+    "С агентом спроектируйте ограниченный сценарий, выполните его, изучите доказательства и импортируйте в связанный кейс. Сравните готовность релизов и пробелы; импорт JSON — предоставленные результаты.",
+  "Linked imported results": "Связанные импортированные результаты",
+  "Backend tools · separate practical exercise":
+    "Backend-инструменты · отдельное практическое упражнение",
+  "Import the starter collection, sign in with a synthetic account, compare actual responses. The default target is a local lab; explicitly choose QA only for your own training account. Send individual requests.":
+    "Импортируйте стартовую коллекцию, войдите с учебной учёткой, сравните фактические ответы. По умолчанию используется локальный тренажёр; для QA явно выберите свой учебный аккаунт. Отправляйте запросы по одному.",
+  "Download Postman collection": "Скачать коллекцию Postman",
+  "Create a synthetic transfer, read the ledger and outbox in SQL Lab, then inspect the exact Request ID in trace. The hosted outbox uses PostgreSQL, not Kafka.":
+    "Создайте учебный перевод, проверьте проводки и outbox в SQL Lab, найдите точный Request ID в трассировке. Облачный outbox использует PostgreSQL, не Kafka.",
+  "Run the actual local suites separately, inspect Kafka topic, partition and offset or Kibana Discover by Request ID. Their disposable fixtures and IDs are different from the hosted bank. Import the real JSON into this release if you want to track completion.":
+    "Запустите настоящие локальные наборы отдельно, изучите topic, partition и offset Kafka или Kibana Discover по Request ID. Их одноразовые данные и идентификаторы отличаются от облачного банка. Импортируйте реальный JSON в этот релиз для учёта прогресса.",
+  "Supplied suite reports for selected release":
+    "Предоставленные отчёты для выбранного релиза",
+  "Full sprint walkthrough": "Полная инструкция спринта",
+  "Ready to test?": "Готовы тестировать?",
+  "Start a practical QA sprint with clear tasks and links to tools.":
+    "Начните учебный QA-спринт с понятными задачами и ссылками на инструменты.",
+
   "Security QA lab": "Тестирование безопасности API",
   "Practice access control using disposable synthetic learners. The hosted site is a report viewer, not a security scanner.":
     "Проверяйте доступ на одноразовых учебных аккаунтах. Сайт отображает отчёт, но не сканирует облачное API.",

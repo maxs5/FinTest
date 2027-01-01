@@ -69,9 +69,11 @@ function Refresh({ fn, loading }: RefreshProps) {
 export function LiveAccounts({
   overview = false,
   onTransfer,
+  onSprint,
 }: {
   overview?: boolean
   onTransfer?: () => void
+  onSprint?: () => void
 }) {
   const tr = useTranslation()
 
@@ -102,6 +104,21 @@ export function LiveAccounts({
           </>
         }
       />
+      {overview && onSprint && (
+        <Card className="p-4 flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 className="font-semibold">{tr("Ready to test?")}</h2>
+            <p className="text-sm text-muted">
+              {tr(
+                "Start a practical QA sprint with clear tasks and links to tools.",
+              )}
+            </p>
+          </div>
+          <Button onClick={onSprint}>
+            {tr("Guided QA sprint")} <ArrowRight size={16} />
+          </Button>
+        </Card>
+      )}
       <ErrorText message={error} />
       {loading && <p role="status">{tr("Loading accounts…")}</p>}
       <div className="grid gap-4 md:grid-cols-2">
