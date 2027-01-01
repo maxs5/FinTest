@@ -35,3 +35,6 @@
 | 20. Performance Lab | Реальный ограниченный k6, p95/p99/RPS/error rate, локальные фикстуры, JSON, агентский импорт и CI. |
 
 Порядок: PLAN → IMPLEMENT → VERIFY → TEST → DOCUMENT → COMPLETE → NEXT. На каждый этап новая ветка. Не считать код подтверждённым production-результатом, пока соответствующий входной сценарий не проверен.
+
+### Security QA Lab
+- Фиксированная локальная security-регрессия, HTTP evidence и импорт QA. [Инструкция](docs/security-lab.md).

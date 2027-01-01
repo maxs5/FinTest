@@ -62,3 +62,6 @@ The SQL workspace and local MCP stdio are implemented. Use `pnpm lab:workspace` 
 
 ### Проверки текущих данных
 В Automation & agents кнопка запускает GET /api/qa-checks, пять SQL assertions в read-only транзакции: баланс/ledger, перевод, платёж, FX, outbox. Проверяются максимум 100 последних операций каждой категории (усечение раскрыто); пустые категории SKIPPED, нарушения с ID собственной операции. JSON можно скачать, это не полный regression и не автоматическая оценка ученика. Локальные агенты получают тот же отчёт через qa_run_consistency и могут выполнять учебные задачи через qa_list_practice, qa_start_ticket, qa_candidate_request, qa_read_trace, qa_submit_ticket.
+
+### Security QA Lab
+`pnpm --silent qa:agent run security`: восемь проверок с disposable PGlite, ожидаемыми/фактическими статусами, Request ID и сверкой неизменности состояния. Не запускается на облачном адресе. [Практика](security-lab.md).

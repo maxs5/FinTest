@@ -1,5 +1,23 @@
 // Presentation strings only; API values and user content remain unchanged.
 export const ruUi: Record<string, string> = {
+  "Security QA lab": "Тестирование безопасности API",
+  "Practice access control using disposable synthetic learners. The hosted site is a report viewer, not a security scanner.":
+    "Проверяйте доступ на одноразовых учебных аккаунтах. Сайт отображает отчёт, но не сканирует облачное API.",
+  "Authentication: compare anonymous, valid, expired and signed-out sessions.":
+    "Аутентификация: сравните анонимную, действующую, истёкшую и завершённую сессии.",
+  "Authorization: compare own resources, another synthetic learner and mentor assignments.":
+    "Авторизация: сравните свои ресурсы, ресурсы другого учебного аккаунта и назначения наставника.",
+  "Evidence: compare HTTP status, Request ID and unchanged bank or QA state.":
+    "Доказательства: сравните HTTP-статусы, Request ID и неизменность банка или QA Workspace.",
+  "Security lab setup and manual exercises":
+    "Настройка и ручные упражнения по безопасности",
+  "Load local security JSON report":
+    "Загрузить локальный JSON-отчёт безопасности",
+  "Invalid or incomplete security report.":
+    "Некорректный или неполный отчёт безопасности.",
+  "These Request IDs belong only to the disposable local run, not the hosted trace explorer. No credentials or hidden candidate answers are included.":
+    "Request ID относятся только к одноразовому локальному прогону, не к облачной трассировке. Учётные данные и ответы скрытых дефектов не включены.",
+
   "Performance lab · k6": "Нагрузочное тестирование · k6",
   "Run real bounded HTTP load locally against a fresh disposable bank. This website never sends load to the cloud API.":
     "Реальная ограниченная HTTP-нагрузка на новый одноразовый локальный банк. Сайт не отправляет нагрузку на облачный API.",

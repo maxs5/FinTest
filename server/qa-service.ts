@@ -416,6 +416,7 @@ export function createQaService(db: Database) {
                 "kafka",
                 "logs",
                 "performance",
+                "security",
               ])
             const ownedAutomation = await tx.query(
               "SELECT id FROM audit_log WHERE user_id=$1 AND entity_type='candidate_automation_v1' AND action='CANDIDATE_AUTO_START' AND entity_id=$2 LIMIT 1",
@@ -454,7 +455,9 @@ export function createQaService(db: Database) {
                 status,
                 duration,
                 evidence: str(
-                  suite === "performance" ? check.evidence : check.error,
+                  suite === "performance" || suite === "security"
+                    ? check.evidence
+                    : check.error,
                   2000,
                   true,
                 ),

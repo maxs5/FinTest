@@ -152,3 +152,29 @@ test("MCP-06: local agent executes custom plan through actual HTTP and imports s
  await call("qa_sign_in",{action:"login",email:"mcp-other@example.test",password})
  assert.equal((await client.callTool({name:"qa_automation_read",arguments:{runId:started.id}})).isError,true)
 })
+
+test("SEC-MCP: agent executes real isolated security checks and imports scoped evidence",async()=>{
+ await call("qa_sign_in",{action:"register",email:"security-mcp@example.test",name:"Security learner",password})
+ const auth=await fetch(base+"/api/auth",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"login",email:"security-mcp@example.test",password})})
+ const cookie=auth.headers.get("set-cookie").split(";")[0]
+ const accounts=async()=> (await (await fetch(base+"/api/accounts",{headers:{Cookie:cookie}})).json()).data
+ const before=await accounts()
+ const req=(await call("qa_create_requirement",{title:"Access boundaries",specification:"Only authenticated learner may access own bank"})).data
+ const tc=(await call("qa_create_case",{requirementId:req.id,title:"Authentication",steps:"Run disposable security suite",expected:"Anonymous access denied, own access allowed",priority:"HIGH",automationRef:"SEC-01: anonymous access denied, own access allowed"})).data
+ const result=await call("qa_run_automated",{suite:"security"})
+ assert.equal(result.report.status,"passed")
+ assert.equal(result.report.summary.total,8)
+ assert.equal(result.report.summary.passed,8)
+ const ws=(await call("qa_workspace")).data
+ const run=ws.runs.find(r=>r.id===result.run.id)
+ assert.equal(run.source,"IMPORTED")
+ const results=ws.results.filter(x=>x.run_id===run.id)
+ assert.equal(results.length,8)
+ const linked=results.find(x=>x.case_id===tc.id)
+ const observed=JSON.parse(linked.evidence).requests
+ assert.deepEqual(observed.map(r=>r.actual),[401,200])
+ assert.ok(observed.every(r=>r.requestId && Object.keys(r).sort().join(",")==="actual,expected,method,path,requestId"))
+ assert.deepEqual(await accounts(),before)
+ await call("qa_sign_in",{action:"register",email:"security-other@example.test",name:"Other learner",password})
+ assert.equal((await call("qa_workspace")).data.runs.length,0)
+})

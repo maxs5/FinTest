@@ -36,6 +36,8 @@
     "test:contract": "node --experimental-transform-types --test tests/api-contract.test.mjs",
     "test:standards": "node --experimental-transform-types --test tests/code-size.test.mjs tests/i18n.test.mjs && pnpm test:design && pnpm test:contract",
     "test:runtime": "node --test tests/emitted-runtime.test.mjs",
+    "qa:security": "node --experimental-transform-types scripts/security-lab.mjs",
+    "test:security-guard": "node --test tests/security-guard.test.mjs",
     "qa:performance": "node --experimental-transform-types scripts/performance-lab.mjs",
     "test:performance-guard": "node --test tests/performance-guard.test.mjs",
     "lab:kafka": "node --experimental-transform-types scripts/kafka-lab.mjs",

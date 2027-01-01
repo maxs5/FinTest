@@ -16,6 +16,10 @@ const PerformanceLab = lazy(async () => ({
   default: (await import("./PerformanceLab")).PerformanceLab,
 }))
 
+const SecurityLab = lazy(async () => ({
+  default: (await import("./SecurityLab")).SecurityLab,
+}))
+
 type BankCard = {
   id: string
   account_id: string
@@ -514,6 +518,7 @@ export function AgentQA() {
       />
       <ConsistencyChecks />
       <PerformanceLab />
+      <SecurityLab />
       <Card className="p-5 space-y-3">
         <h2 className="font-semibold">
           {tr("Agent custom automation workflow")}

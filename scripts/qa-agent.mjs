@@ -16,6 +16,7 @@ const catalog = {
     {id:"kafka",description:"Real loopback Apache Kafka: disposable bank outbox, duplicate delivery, retry, dead-letter, redrive, consumer offsets and request trace",prerequisites:["Running loopback broker; see docs/kafka-lab.md"],readOnlyOutsideSandbox:true},
     {id:"logs",description:"Real Elasticsearch + Kibana Basic: HTTP 503, payment audit, retry, Request ID, exact index and data view",prerequisites:["Dedicated local Elastic Basic 9.6.0 stack; see docs/logs-lab.md"],readOnlyOutsideSandbox:true},
     {id:"performance",description:"Real local k6 HTTP load on a fresh isolated synthetic bank; fixed five VUs and ten iterations each",prerequisites:["Official k6 executable on PATH"],readOnlyOutsideSandbox:true},
+    {id:"security",description:"Fixed real local HTTP checks of access control, role boundaries, session expiry and revocation; fresh synthetic fixture only",readOnlyOutsideSandbox:true},
     {id:"browser",description:"Real Playwright Chromium workflow against local disposable server: registration, freeze, payment replay, lost response and FX",prerequisites:["pnpm build","pnpm exec playwright install chromium"],readOnlyOutsideSandbox:true},
   ],
   guardrails:["No production or remote targets","No arbitrary shell or SQL input","Never report unexecuted tests as passed","Human reviews patches before merge"],
@@ -39,10 +40,10 @@ function browserReport(){
   return {checks,summary:{total:checks.length,passed:checks.filter(x=>x.status==="passed").length,failed:checks.filter(x=>x.status==="failed").length,skipped:checks.filter(x=>x.status==="skipped").length}}
 }
 if(action==="list"&&!suite){emit(catalog)}
-else if(action==="run"&&["regression","browser","kafka","logs","performance"].includes(suite)&&!extra.length){
-  const runId=randomUUID(),startedAt=new Date().toISOString(),browser=suite==="browser",kafka=suite==="kafka",logs=suite==="logs",performance=suite==="performance",localEvidence=kafka||logs
+else if(action==="run"&&["regression","browser","kafka","logs","performance","security"].includes(suite)&&!extra.length){
+  const runId=randomUUID(),startedAt=new Date().toISOString(),browser=suite==="browser",kafka=suite==="kafka",logs=suite==="logs",performance=suite==="performance",security=suite==="security",localEvidence=kafka||logs
   if(browser)rmSync(resolve(root,"test-results/browser-report.json"),{force:true})
-  const result=spawnSync(process.execPath,browser?["node_modules/@playwright/test/cli.js","test"]:performance?["--experimental-transform-types","scripts/performance-lab.mjs","load"]:localEvidence?["--experimental-transform-types",kafka?"scripts/kafka-lab.mjs":"scripts/log-lab.mjs"]:["--experimental-transform-types","--test","--test-reporter=./scripts/qa-json-reporter.mjs","tests/lab.test.mjs"],{
+  const result=spawnSync(process.execPath,browser?["node_modules/@playwright/test/cli.js","test"]:performance?["--experimental-transform-types","scripts/performance-lab.mjs","load"]:security?["--experimental-transform-types","scripts/security-lab.mjs"]:localEvidence?["--experimental-transform-types",kafka?"scripts/kafka-lab.mjs":"scripts/log-lab.mjs"]:["--experimental-transform-types","--test","--test-reporter=./scripts/qa-json-reporter.mjs","tests/lab.test.mjs"],{
     cwd:root,encoding:"utf8",timeout:150000,maxBuffer:4*1024*1024,
     // DB_URL and AI provider secrets are not inherited by the isolated runner.
     env:{PATH:process.env.PATH??"",HOME:process.env.HOME??"",TZ:"UTC",NODE_NO_WARNINGS:"1",...(browser&&process.env.PLAYWRIGHT_BROWSERS_PATH?{PLAYWRIGHT_BROWSERS_PATH:process.env.PLAYWRIGHT_BROWSERS_PATH}:{}),...(browser&&process.env.FINTEST_CHROMIUM_PATH?{FINTEST_CHROMIUM_PATH:process.env.FINTEST_CHROMIUM_PATH}:{}),...(kafka&&process.env.FINTEST_KAFKA_BROKER?{FINTEST_KAFKA_BROKER:process.env.FINTEST_KAFKA_BROKER}:{}),...(logs&&process.env.FINTEST_ELASTIC_URL?{FINTEST_ELASTIC_URL:process.env.FINTEST_ELASTIC_URL}:{}),...(logs&&process.env.FINTEST_KIBANA_URL?{FINTEST_KIBANA_URL:process.env.FINTEST_KIBANA_URL}:{}),...(performance&&process.env.SystemRoot?{SystemRoot:process.env.SystemRoot}:{})},
@@ -60,6 +61,6 @@ else if(action==="run"&&["regression","browser","kafka","logs","performance"].in
   emit({runId,suite,environment:catalog.environment,startedAt,finishedAt:new Date().toISOString(),status:ok?"passed":"failed",exitCode:result.status,checks:report?.checks??[],summary:report?.summary??{total:0,passed:0,failed:0,skipped:0},...(localEvidence&&report?.localEvidence?{[kafka?"kafkaEvidence":"logsEvidence"]:report.localEvidence}:{}),...(localEvidence&&report?.localEvidence?.error?{runnerError:report.localEvidence.error}:{}),...(performance&&report?.performanceEvidence?{performanceEvidence:report.performanceEvidence}:{}),...(report?.runnerError?{runnerError:report.runnerError}:report?{}:{runnerError:String(result.error?.message??result.stderr??"No test report")})})
   process.exitCode=ok?0:1
 }else{
-  emit({error:"INVALID_COMMAND",usage:"qa-agent.mjs list | qa-agent.mjs run regression | qa-agent.mjs run browser | qa-agent.mjs run kafka | qa-agent.mjs run logs | qa-agent.mjs run performance"})
+  emit({error:"INVALID_COMMAND",usage:"qa-agent.mjs list | qa-agent.mjs run regression | qa-agent.mjs run browser | qa-agent.mjs run kafka | qa-agent.mjs run logs | qa-agent.mjs run performance | qa-agent.mjs run security"})
   process.exitCode=2
 }
