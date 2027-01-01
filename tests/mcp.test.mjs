@@ -111,6 +111,9 @@ test("MCP-05: local agent reads scoped release readiness through the same REST A
  await call("qa_create_case",{requirementId:requirement.id,title:"Local case",steps:"Check",expected:"Pass",priority:"HIGH"})
  const r=(await call("qa_release_readiness",{releaseId:release.id,environment:"LOCAL",requirementIds:[requirement.id]})).data
  assert.equal(r.decision,"BLOCKED");assert.equal(r.summary.counts.NOT_RUN,1)
+ const baseline=(await call("qa_create_release",{title:"Local baseline"})).data
+ const comparison=(await call("qa_release_readiness",{releaseId:release.id,environment:"LOCAL",requirementIds:[requirement.id],baselineReleaseId:baseline.id})).data.comparison
+ assert.equal(comparison.baseline.releaseId,baseline.id);assert.equal(comparison.counts.UNCHANGED,1);assert.equal(comparison.targetNonpass,1)
  const listed=(await client.listTools()).tools.find(t=>t.name==="qa_release_readiness")
  assert.equal(listed.annotations.readOnlyHint,true)
 })

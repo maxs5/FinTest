@@ -13,7 +13,7 @@ import { createTeamAdminService } from "./team-admin-service.ts"
 import { createTeamMentorService } from "./team-mentor-service.ts"
 import { createBankResetService } from "./bank-reset-service.ts"
 import { createQaService } from "./qa-service.ts"
-import { releaseReadiness } from "./release-readiness.ts"
+import { releaseReport } from "./release-comparison.ts"
 import { candidateRevision } from "./candidate-build.ts"
 import { createRegressionSuiteService } from "./regression-suite-service.ts"
 import { createCustomAutomationService } from "./custom-automation-service.ts"
@@ -352,11 +352,12 @@ export function makeHandler(
           return send(200, {
             data:
               view === "release-readiness"
-                ? releaseReadiness(
+                ? releaseReport(
                     workspace,
                     query.get("releaseId"),
                     query.get("environment"),
                     query.getAll("requirementId"),
+                    query.get("baselineReleaseId"),
                   )
                 : workspace,
             meta: { requestId },

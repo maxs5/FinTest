@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test"
 import { randomUUID } from "node:crypto"
+import { readFile } from "node:fs/promises"
 
 test("UI-10: report uses explicitly selected release/environment/scope and downloads actual readiness evidence", async ({ page }) => {
   await page.goto("/")
@@ -15,11 +16,14 @@ test("UI-10: report uses explicitly selected release/environment/scope and downl
     return (await response.json()).data
   }
   const release = await write("release.create", { title: "Release UI" })
+  const baseline = await write("release.create", { title: "Previous UI release" })
   const req = await write("requirement.create", { title: "Replay requirement", specification: "One debit" })
   await write("requirement.status", { id: req.id, status: "READY" })
   const c = await write("case.create", { requirementId: req.id, title: "Replay case", priority: "HIGH", steps: "Retry", expected: "One debit" })
   const run = await write("run.create", { title: "QA retest", releaseId: release.id, environment: "QA" })
   await write("result.record", { runId: run.id, caseId: c.id, status: "PASSED", evidence: "Observed one debit" })
+  const baselineRun = await write("run.create", { title: "Baseline execution", releaseId: baseline.id, environment: "QA" })
+  await write("result.record", { runId: baselineRun.id, caseId: c.id, status: "FAILED", evidence: "Observed an earlier issue" })
   await page.getByRole("button", { name: "Reports", exact: true }).click()
   await expect(page.getByRole("heading", { name: "Release readiness and coverage" })).toBeVisible()
   await expect(page.getByRole("button", { name: "Generate release report" })).toBeDisabled()
@@ -37,7 +41,23 @@ test("UI-10: report uses explicitly selected release/environment/scope and downl
   const download = page.waitForEvent("download")
   await page.getByRole("button", { name: "Download evidence JSON", exact: true }).click()
   expect((await download).suggestedFilename()).toBe("release-readiness-" + release.id + ".json")
+  await page.getByLabel("Baseline release (optional)").selectOption(baseline.id)
+  await page.getByRole("button", { name: "Generate release report" }).click()
+  const comparison = page.getByRole("region", { name: "Regression comparison" })
+  await expect(comparison.getByRole("link", { name: "Baseline execution" })).toBeVisible()
+  await expect(comparison.getByRole("link", { name: "QA retest" })).toBeVisible()
+  await comparison.getByLabel("Comparison filter").selectOption("REGRESSION")
+  await expect(comparison.getByText("No cases match this comparison filter.")).toBeVisible()
+  await comparison.getByLabel("Comparison filter").selectOption("NEW_PASS")
+  await expect(comparison.getByRole("link", { name: "Replay case" })).toBeVisible()
+  const comparedDownload = page.waitForEvent("download")
+  await page.getByRole("button", { name: "Download evidence JSON" }).click()
+  const json = JSON.parse(await readFile((await (await comparedDownload).path())!, "utf8"))
+  expect(json.comparison.counts.NEW_PASS).toBe(1)
+  expect(json.comparison.rows[0].baseline.latest.runId).toBe(baselineRun.id)
+  expect(json.comparison.rows[0].target.latest.runId).toBe(run.id)
   await page.getByRole("button", { name: "Русский", exact: true }).click()
+  await expect(page.getByRole("heading", { name: "Сравнение регрессии" })).toBeVisible()
   await expect(page.getByRole("heading", { name: "Готов к рассмотрению человеком" })).toBeVisible()
   await page.getByRole("button", { name: "Очистить выбор" }).click()
   await expect(page.getByRole("button", { name: "Сформировать отчёт о релизе" })).toBeDisabled()

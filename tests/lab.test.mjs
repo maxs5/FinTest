@@ -798,3 +798,51 @@ test("READY-05: skipped/blocked outcomes never pass; lower severity remains a re
  await readyResult(readyOtherCase.id,"PASSED")
  r=(await readyReport({requirements:[readyOther.id]})).body.data;assert.equal(r.summary.counts.PASSED,1);assert.equal(r.summary.blockingDefects,0);assert.equal(r.decision,"REVIEW_REQUIRED");assert.ok(r.review.includes("OTHER_OPEN_DEFECT"))
 })
+
+test("READY-06: compare owned releases in one environment; exact cases and latest outcomes, no writes",async()=>{
+ const baseline=await readyWrite("release.create",{title:"Comparison baseline"})
+ const target=await readyWrite("release.create",{title:"Comparison target"})
+ const req=await readyWrite("requirement.create",{title:"Comparison requirement",specification:"Exercise result changes"})
+ await readyWrite("requirement.status",{id:req.id,status:"READY"})
+ const pairs=[
+  ["PASSED","FAILED","REGRESSION"],["PASSED",null,"COVERAGE_GAP"],
+  ["PASSED","BLOCKED","COVERAGE_GAP"],["PASSED","SKIPPED","COVERAGE_GAP"],
+  ["FAILED","PASSED","NEW_PASS"],[null,null,"UNCHANGED"],
+  ["PASSED","PASSED","UNCHANGED"],["FAILED","BLOCKED","OTHER_CHANGE"]
+ ]
+ const cases=[]
+ for(const [index,[prior,current]] of pairs.entries()){
+  const c=await readyWrite("case.create",{requirementId:req.id,title:"Comparison case "+index,steps:"Observe",expected:"Pass",priority:"MEDIUM"})
+  cases.push(c)
+  if(prior)await readyResult(c.id,prior,"QA",baseline.id)
+  if(current)await readyResult(c.id,current,"QA",target.id)
+ }
+ await readyResult(cases[1].id,"PASSED","LOCAL",target.id)
+ await readyResult(readyOtherCase.id,"FAILED","QA",target.id)
+ const query=new URLSearchParams({report:"release-readiness",releaseId:target.id,environment:"QA",requirementId:req.id,baselineReleaseId:baseline.id})
+ const before=(await request("/api/qa",{cookie:readyUser.cookie})).body.data
+ const response=await request("/api/qa?"+query,{cookie:readyUser.cookie})
+ assert.equal(response.status,200)
+ const report=response.body.data
+ assert.equal(report.releaseId,target.id)
+ assert.equal(report.comparison.baseline.releaseId,baseline.id)
+ assert.deepEqual(report.comparison.counts,{REGRESSION:1,COVERAGE_GAP:3,NEW_PASS:1,UNCHANGED:2,OTHER_CHANGE:1})
+ assert.equal(report.comparison.targetNonpass,6);assert.equal(report.summary.excludedResults,1)
+ assert.equal(report.comparison.rows.length,pairs.length)
+ for(const [index,[prior,current,change]] of pairs.entries()){
+  const row=report.comparison.rows.find(r=>r.caseId===cases[index].id)
+  assert.equal(row.change,change)
+  assert.equal(row.baseline.outcome,prior??"NOT_RUN");assert.equal(row.target.outcome,current??"NOT_RUN")
+  assert.equal(Boolean(row.baseline.latest),Boolean(prior));assert.equal(Boolean(row.target.latest),Boolean(current))
+ }
+ assert.equal((await request("/api/qa?"+query,{cookie:bob.cookie})).status,404)
+ query.set("baselineReleaseId",release.id)
+ assert.equal((await request("/api/qa?"+query,{cookie:readyUser.cookie})).status,404)
+ query.set("baselineReleaseId",target.id)
+ assert.equal((await request("/api/qa?"+query,{cookie:readyUser.cookie})).status,400)
+ query.set("baselineReleaseId","bad")
+ assert.equal((await request("/api/qa?"+query,{cookie:readyUser.cookie})).status,400)
+ query.delete("baselineReleaseId")
+ assert.ok(!Object.hasOwn((await request("/api/qa?"+query,{cookie:readyUser.cookie})).body.data,"comparison"))
+ assert.deepEqual((await request("/api/qa",{cookie:readyUser.cookie})).body.data,before)
+})

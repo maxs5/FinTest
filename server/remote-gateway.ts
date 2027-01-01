@@ -12,7 +12,8 @@ import { requireBearerAuth } from "@modelcontextprotocol/sdk/server/auth/middlew
 import { z } from "zod"
 import { createOAuthProvider } from "./oauth-provider.ts"
 import { createQaService } from "./qa-service.ts"
-import { releaseReadiness, releaseEnvironments } from "./release-readiness.ts"
+import { releaseEnvironments } from "./release-readiness.ts"
+import { releaseReport } from "./release-comparison.ts"
 import { createRegressionSuiteService } from "./regression-suite-service.ts"
 import { createCustomAutomationService } from "./custom-automation-service.ts"
 import {
@@ -152,18 +153,20 @@ function makeRemoteServer(db: Database, user: string, scopes: string[]) {
   )
   tool(
     "qa_release_readiness",
-    "Read-only release coverage and risk review for explicit owned requirement IDs and declared environment. Never authorizes deployment.",
+    "Read-only release coverage and optional baseline comparison for owned requirements and one declared environment. Never authorizes deployment.",
     {
       releaseId: id,
       environment: z.enum(releaseEnvironments),
       requirementIds: z.array(id).min(1).max(60),
+      baselineReleaseId: id.optional(),
     },
     async (args) => ({
-      data: releaseReadiness(
+      data: releaseReport(
         await service.workspace(user),
         args.releaseId,
         args.environment,
         args.requirementIds,
+        args.baselineReleaseId,
       ),
     }),
   )

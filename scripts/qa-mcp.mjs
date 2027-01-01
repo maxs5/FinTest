@@ -78,8 +78,9 @@ tool("qa_suite_read","Read owned batch and its actual run reports.",{batchId:id}
 tool("qa_suite_create","Save one to five completed own scenarios.",{name:z.string().min(1).max(80),sourceRunIds:z.array(id).min(1).max(5)},async a=>(await call("/api/automation",{action:"suite.create",...a})).payload)
 tool("qa_suite_start","Reserve new isolated runs, retry same executionKey to recover; execute each run with qa_automation_step.",{suiteId:id,revision:z.enum(candidateRevisions),executionKey:id},async a=>(await call("/api/automation",{action:"suite.start",...a})).payload)
 tool("qa_automation_import","Link completed own server-recorded report to case/release; status derived from evidence.",{runId:id,caseId:id,releaseId:id.optional()},a=>write("automation.import",a))
-tool("qa_release_readiness","Read-only coverage and risk review for an explicit release, declared environment and owned requirement IDs. Not deployment approval.",{releaseId:id,environment:z.enum(["LOCAL","QA","STAGE"]),requirementIds:z.array(id).min(1).max(60)},async a=>{
+tool("qa_release_readiness","Read-only coverage and optional baseline comparison for owned requirements and one declared environment. Not deployment approval.",{releaseId:id,environment:z.enum(["LOCAL","QA","STAGE"]),requirementIds:z.array(id).min(1).max(60),baselineReleaseId:id.optional()},async a=>{
   const query=new URLSearchParams({report:"release-readiness",releaseId:a.releaseId,environment:a.environment});for(const id of a.requirementIds)query.append("requirementId",id)
+  if(a.baselineReleaseId)query.set("baselineReleaseId",a.baselineReleaseId)
   return (await call("/api/qa?"+query)).payload
 },true)
 tool("qa_workspace","Read requirements, cases, runs, results, bugs and releases for the signed-in learner",{},async()=>(await call("/api/qa")).payload,true)

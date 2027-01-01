@@ -179,6 +179,14 @@ test("AGENT-05: actual UI REST read sees agent work, another learner cannot see 
   const viaUi = (await rest("/api/qa?" + query, { cookie: ownerCookie })).data
   assert.deepEqual(viaUi.matrix, report.matrix)
   assert.equal(viaUi.decision, report.decision)
+  const baseline = (await call("qa_create_release", { title: "Prior release" })).data
+  const compared = (await call("qa_release_readiness", { ...scope, baselineReleaseId: baseline.id })).data
+  query.set("baselineReleaseId", baseline.id)
+  const comparisonRest = (await rest("/api/qa?" + query, { cookie: ownerCookie })).data
+  assert.deepEqual(comparisonRest.comparison, compared.comparison)
+  assert.equal(compared.comparison.counts.OTHER_CHANGE, 1)
+  assert.equal(compared.comparison.targetNonpass, 2)
+  await denied("qa_release_readiness", { ...scope, baselineReleaseId: release.id })
   assert.equal((await rest("/api/qa?" + query, { cookie: otherCookie, expected: 404 })).data, undefined)
 
   const other = (await rest("/api/qa", { cookie: otherCookie })).data

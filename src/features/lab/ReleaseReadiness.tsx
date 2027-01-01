@@ -1,5 +1,6 @@
 import { useState } from "react"
-import type { ReleaseReadiness as Report } from "../../../server/release-readiness"
+import type { ReleaseReport as Report } from "../../../server/release-comparison"
+import { ReleaseComparison } from "./ReleaseComparison"
 import { useTranslation } from "../../i18n/Language"
 import { Button, Card, Field, inputClass } from "../../components/ui"
 import { api, ApiError } from "./client"
@@ -24,6 +25,7 @@ export function ReleaseReadiness({
 }) {
   const tr = useTranslation()
   const [releaseId, setReleaseId] = useState("")
+  const [baselineId, setBaselineId] = useState("")
   const [environment, setEnvironment] = useState("QA")
   const [chosen, setChosen] = useState<string[]>([])
   const [report, setReport] = useState<Report | null>(null)
@@ -32,12 +34,15 @@ export function ReleaseReadiness({
   // A removed or stale selection never silently expands the scope.
   const selected = chosen.filter((id) => requirements.some((r) => r.id === id))
   const validRelease = releases.some((r) => r.id === releaseId)
+  const validBaseline =
+    !baselineId ||
+    (baselineId !== releaseId && releases.some((r) => r.id === baselineId))
   function clearReport() {
     setReport(null)
     setError("")
   }
   async function generate() {
-    if (pending || !validRelease || !selected.length) return
+    if (pending || !validRelease || !validBaseline || !selected.length) return
     clearReport()
     setPending(true)
     const query = new URLSearchParams({
@@ -46,6 +51,7 @@ export function ReleaseReadiness({
       environment,
     })
     for (const id of selected) query.append("requirementId", id)
+    if (baselineId) query.set("baselineReleaseId", baselineId)
     try {
       setReport(await api<Report>("/api/qa?" + query))
     } catch (e) {
@@ -120,6 +126,7 @@ export function ReleaseReadiness({
             disabled={pending}
             onChange={(e) => {
               setReleaseId(e.target.value)
+              if (e.target.value === baselineId) setBaselineId("")
               clearReport()
             }}
           >
@@ -148,6 +155,27 @@ export function ReleaseReadiness({
           </select>
         </Field>
       </div>
+      <Field label={tr("Baseline release (optional)")}>
+        <select
+          aria-label={tr("Baseline release (optional)")}
+          className={inputClass}
+          value={baselineId}
+          disabled={pending || !validRelease}
+          onChange={(e) => {
+            setBaselineId(e.target.value)
+            clearReport()
+          }}
+        >
+          <option value="">{tr("None")}</option>
+          {releases
+            .filter((r) => r.id !== releaseId)
+            .map((r) => (
+              <option key={r.id} value={r.id}>
+                {r.title}
+              </option>
+            ))}
+        </select>
+      </Field>
       <fieldset className="space-y-2" disabled={pending}>
         <legend className="font-medium text-sm">
           {tr("Requirements in scope")} ({selected.length}/{requirements.length}
@@ -203,7 +231,9 @@ export function ReleaseReadiness({
       </fieldset>
       <div className="flex flex-wrap gap-2">
         <Button
-          disabled={pending || !validRelease || !selected.length}
+          disabled={
+            pending || !validRelease || !validBaseline || !selected.length
+          }
           onClick={() => void generate()}
         >
           {tr("Generate release report")}
@@ -267,6 +297,9 @@ export function ReleaseReadiness({
               )}
             </p>
           </div>
+          {report.comparison && (
+            <ReleaseComparison comparison={report.comparison} />
+          )}
           <h3 className="font-semibold">
             {tr("Requirement traceability matrix")}
           </h3>

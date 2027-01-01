@@ -1,5 +1,24 @@
 // Presentation strings only; API values and user content remain unchanged.
 export const ruUi: Record<string, string> = {
+  "Baseline release (optional)": "Базовый релиз (необязательно)",
+  "Baseline release": "Базовый релиз",
+  "Regression comparison": "Сравнение регрессии",
+  "Recorded regression": "Зафиксированная регрессия",
+  "Lost execution coverage": "Потеря покрытия выполнением",
+  "New pass": "Новый успешный результат",
+  "Unchanged outcome": "Исход без изменений",
+  "Other outcome change": "Другие изменения исхода",
+  "Target non-passing cases": "Кейсы без успешного результата в целевом релизе",
+  "Comparison filter": "Фильтр сравнения",
+  "All compared cases": "Все сравниваемые кейсы",
+  "No cases match this comparison filter.": "Нет кейсов по выбранному фильтру.",
+  "Baseline result": "Результат базового релиза",
+  "Target result": "Результат целевого релиза",
+  "Evidence recorded": "Доказательства записаны",
+  "No evidence recorded": "Доказательства не записаны",
+  "Both releases use the same current requirement scope and declared environment. Outcomes are recorded results, not proof of a code regression or historical scope.":
+    "Оба релиза сравниваются по текущим выбранным требованиям и одной заявленной среде. Записанные результаты не доказывают дефект кода или исторический состав требований.",
+
   "Attach automation evidence": "Связать доказательства автотеста",
   "Attach the completed server-recorded report to an existing test case. Its result is calculated from the assertions, not entered manually. Partial results are blocked.":
     "Свяжите завершённый серверный отчёт с тест-кейсом. Результат вычисляется по проверкам, а не вводится вручную. Частичные прогоны блокируются.",
