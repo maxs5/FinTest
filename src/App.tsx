@@ -39,6 +39,10 @@ import { TeamAdminPanel } from "./features/lab/TeamAdminPanel"
 import { MentorPanel, MentorFeedback } from "./features/lab/MentorPanel"
 import { LiveQAWorkspace } from "./features/lab/QaWorkspace"
 
+const UserGuide = lazy(async () => ({
+  default: (await import("./features/lab/UserGuide")).UserGuide,
+}))
+
 const GuidedSprint = lazy(async () => ({
   default: (await import("./features/lab/GuidedSprint")).GuidedSprint,
 }))
@@ -75,6 +79,7 @@ const pageIds: PageId[] = [
   "custom-automation",
   "test-design",
   "guided-sprint",
+  "user-guide",
   "sql-lab",
   "settings",
   "trace",
@@ -245,6 +250,7 @@ export default function App() {
     "custom-automation": <CustomAutomation />,
     "test-design": <TestDesignLab />,
     "guided-sprint": <GuidedSprint userId={user.id} onNavigate={setPage} />,
+    "user-guide": <UserGuide onNavigate={setPage} />,
     "sql-lab": <SqlLab />,
     settings: (
       <WorkspaceSettings user={user} onSignOut={() => void signOut()} />

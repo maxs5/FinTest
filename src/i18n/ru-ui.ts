@@ -18,6 +18,14 @@ export const ruUi: Record<string, string> = {
   "Integrated correlation lab": "Сквозная трассировка",
 
   "Start here": "Начните здесь",
+  "FinTest user guide": "Инструкция FinTest",
+  "Follow the steps, open the working tools, and keep evidence. No hidden bug answers.":
+    "Следуй шагам, открывай рабочие инструменты и сохраняй доказательства. Без ответов скрытых багов.",
+  "Download complete guide": "Скачать полную инструкцию",
+  "Guide chapters": "Разделы инструкции",
+  "Training branch": "Учебная ветка",
+  "Previous chapter": "Предыдущая глава",
+  "Next chapter": "Следующая глава",
   "Guided QA sprint": "Практический QA-спринт",
   "Work like a tester on a release: investigate, design tests, collect facts, report real defects, retest and automate. No hidden answers.":
     "Работайте как тестировщик на релизе: исследуйте, проектируйте проверки, собирайте факты, оформляйте дефекты, ретестируйте и автоматизируйте. Без скрытых ответов.",
