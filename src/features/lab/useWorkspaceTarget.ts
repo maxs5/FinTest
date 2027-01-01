@@ -19,4 +19,5 @@ export function useWorkspaceTarget(ready: boolean) {
     )
     return () => cancelAnimationFrame(frame)
   }, [id, ready])
+  return id
 }

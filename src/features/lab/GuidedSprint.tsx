@@ -14,6 +14,7 @@ import type { Workspace } from "./QaWorkspace"
 import { useRead, ErrorText } from "./BankingPages"
 import { api } from "./client"
 import { sprintProgress } from "./sprintProgress"
+import { SprintAssignment } from "./SprintAssignment"
 
 type Selection = {
   release: string
@@ -114,6 +115,15 @@ export function GuidedSprint({
         </p>
         {link("Release candidate lab", "candidate")}
       </Card>
+      {read.data && (
+        <SprintAssignment
+          workspace={read.data}
+          onSaved={async (id) => {
+            select({ ...selection, requirement: id })
+            await read.reload()
+          }}
+        />
+      )}
       <Card className="p-5 space-y-3">
         <h2 className="font-semibold">{tr("Select your sprint scope")}</h2>
         <p className="text-xs text-muted">
@@ -211,7 +221,7 @@ export function GuidedSprint({
           </p>
           <div className="flex flex-wrap gap-2">
             {link("Test design lab", "test-design")}
-            {link("Test cases", "test-cases")}
+            {link("Test cases", "test-cases", p?.requirement?.id)}
           </div>
         </Card>
         <Card className="p-4 space-y-2">
@@ -231,7 +241,7 @@ export function GuidedSprint({
           <div className="flex flex-wrap gap-2">
             {link("Release candidate lab", "candidate")}
             {link("API playground", "api")}
-            {link("Test runs", "test-runs")}
+            {link("Test runs", "test-runs", p?.release?.id)}
           </div>
         </Card>
         <Card className="p-4 space-y-2">

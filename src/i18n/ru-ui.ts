@@ -29,6 +29,17 @@ export const ruUi: Record<string, string> = {
   "Guided QA sprint": "Практический QA-спринт",
   "Work like a tester on a release: investigate, design tests, collect facts, report real defects, retest and automate. No hidden answers.":
     "Работайте как тестировщик на релизе: исследуйте, проектируйте проверки, собирайте факты, оформляйте дефекты, ретестируйте и автоматизируйте. Без скрытых ответов.",
+  "Simulated team lead assignments": "Учебные задачи от тимлида",
+  "Choose a short ticket, write your questions, obtain the scripted clarification and record your own requirement. A scope change comes after the first draft; no defect answers are provided.":
+    "Выберите краткую задачу, запишите вопросы, получите заранее подготовленное уточнение и оформите своё требование. После первого черновика доступно изменение объёма; ответы о дефектах не раскрываются.",
+  "Training ticket": "Учебная задача",
+  "Initial scope": "Первоначальный объём",
+  "Scope change": "Изменение объёма",
+  "Questions for the lead": "Вопросы тимлиду",
+  "Read simulated clarification": "Получить учебное уточнение",
+  "Your acceptance conditions": "Ваши условия приёмки",
+  "Save requirement draft": "Сохранить черновик требования",
+  "Use saved requirement": "Выбрать сохранённое требование",
   "Sprint brief": "Задача от тимлида",
   "Team lead: verify the banking release candidate against its published contract. Choose your own scenarios and boundaries. Do not assume every failure is a defect or every 200 is correct.":
     "Тимлид: проверьте релиз-кандидат банка по опубликованному контракту. Самостоятельно выберите сценарии и границы. Не каждый отказ — дефект, и не каждый 200 — корректный результат.",

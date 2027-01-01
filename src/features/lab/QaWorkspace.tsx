@@ -135,6 +135,7 @@ function Select({
   label,
   options,
   optional = false,
+  defaultValue,
 }: {
   name: string
   label: string
@@ -143,6 +144,7 @@ function Select({
     label: string
   }[]
   optional?: boolean
+  defaultValue?: string
 }) {
   const tr = useTranslation()
 
@@ -153,6 +155,9 @@ function Select({
         name={name}
         className={inputClass}
         required={!optional}
+        defaultValue={
+          options.some((o) => o.value === defaultValue) ? defaultValue : ""
+        }
       >
         <option value="">{optional ? tr("None") : tr("Select…")}</option>
         {options.map((o) => (
@@ -272,7 +277,7 @@ export function LiveQAWorkspace({ kind }: { kind: Kind }) {
   const tr = useTranslation()
 
   const read = useRead<Workspace>("/api/qa")
-  useWorkspaceTarget(Boolean(read.data) && !read.loading)
+  const target = useWorkspaceTarget(Boolean(read.data) && !read.loading)
   const [pending, setPending] = useState(false),
     [error, setError] = useState(""),
     [notice, setNotice] = useState("")
@@ -473,6 +478,8 @@ export function LiveQAWorkspace({ kind }: { kind: Kind }) {
                   name="requirementId"
                   label={tr("Requirement")}
                   options={items(data.requirements)}
+                  defaultValue={target ?? undefined}
+                  key={target ?? ""}
                 />
                 <Text name="title" label={tr("Case title")} />
                 <Text
@@ -587,6 +594,8 @@ export function LiveQAWorkspace({ kind }: { kind: Kind }) {
                     name="releaseId"
                     label={tr("Release plan (optional)")}
                     options={items(data.releases)}
+                    defaultValue={target ?? undefined}
+                    key={target ?? ""}
                     optional
                   />
                 </QAForm>
