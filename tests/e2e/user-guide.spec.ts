@@ -2,7 +2,7 @@ import { test, expect } from "@playwright/test"
 import { randomUUID } from "node:crypto"
 import { readFile } from "node:fs/promises"
 
-test("UI-19: user guide contains bilingual instructions, navigates to live tools and exports the complete guide", async ({page}) => {
+test("UI-20: user guide contains bilingual instructions, navigates to live tools and exports the complete guide", async ({page}) => {
   await page.goto("/")
   await expect(page.getByRole("button",{name:"FinTest user guide"})).toHaveCount(0)
   await page.getByRole("button",{name:"Create account",exact:true}).first().click()
@@ -14,7 +14,7 @@ test("UI-19: user guide contains bilingual instructions, navigates to live tools
   await page.getByRole("button",{name:"FinTest user guide",exact:true}).click()
   await expect(page.getByRole("heading",{name:"FinTest user guide"})).toBeVisible()
   await page.getByRole("button",{name:/Actual Kafka and Kibana/}).click()
-  await expect(page.getByText(/sourceRequestId/)).toBeVisible()
+  await expect(page.getByRole("heading",{name:"Kibana Discover and evidence report",exact:true})).toBeVisible()
   await page.getByRole("button",{name:"Русский",exact:true}).click()
   await expect(page.getByRole("heading",{name:"Настоящие Kafka и Kibana на компьютере"})).toBeVisible()
   const downloadPromise=page.waitForEvent("download")
@@ -22,11 +22,39 @@ test("UI-19: user guide contains bilingual instructions, navigates to live tools
   const download=await downloadPromise
   expect(download.suggestedFilename()).toBe("FinTest-user-guide-ru.md")
   const text=await readFile(await download.path(),"utf8")
-  for(const phrase of ["Postman","SQL","Kibana","MCP","Счета, переводы","Поиск скрытых багов"]) expect(text).toContain(phrase)
+  for(const phrase of ["Postman","SQL","Kibana","MCP","Счета, переводы","Поиск скрытых багов","Перед началом","Что сохранить как evidence","Шаблон запроса","Kibana Discover и отчёт по логам"]) expect(text).toContain(phrase)
   await page.getByRole("button",{name:"English",exact:true}).click()
   await page.getByRole("button",{name:/API, Swagger, Postman and DevTools/}).click()
   const link=page.getByRole("link",{name:"Download Postman collection"})
   expect((await page.request.get((await link.getAttribute("href"))!)).status()).toBe(200)
   await page.locator("main").getByRole("button",{name:"API playground",exact:true}).click()
   await expect(page.getByRole("heading",{name:"API playground",exact:true})).toBeVisible()
+  const jump=page.getByRole("button",{name:/How to test this section/})
+  await expect(jump).toBeVisible()
+  await jump.click()
+  const panel=page.locator("#section-practice")
+  await expect(panel.getByRole("heading",{name:"Practice in this section"})).toBeVisible()
+  await panel.getByText("Postman transfer and replay",{exact:true}).click()
+  await expect(panel.getByRole("heading",{name:"Evidence to collect"})).toBeVisible()
+  const code=panel.locator("pre code")
+  await expect(code).toContainText("sourceAccountId")
+  await page.context().grantPermissions(["clipboard-read","clipboard-write"])
+  await panel.getByRole("button",{name:"Copy example"}).click()
+  await expect(panel.getByRole("status")).toHaveText("Copied")
+  expect(await page.evaluate(()=>navigator.clipboard.readText())).toContain("sourceAccountId")
+  await panel.getByRole("button",{name:"Open detailed handbook"}).click()
+  // Section deep link opens its primary chapter, not an unrelated exercise.
+  await expect(page.getByRole("heading",{name:"API, Swagger, Postman and DevTools",exact:true})).toBeVisible()
+  await expect(page.getByRole("heading",{name:"Postman transfer and replay",exact:true})).toBeVisible()
+  await page.getByPlaceholder("e.g. Kafka, SQL").fill("Kibana Discover")
+  await expect(page.getByRole("button",{name:/Actual Kafka and Kibana/})).toBeVisible()
+  await expect(page.getByRole("button",{name:/Getting started/})).toHaveCount(0)
+  await page.getByRole("button",{name:/Actual Kafka and Kibana/}).click()
+  await expect(page.getByRole("heading",{name:"Kibana Discover and evidence report",exact:true})).toBeVisible()
+  await expect(page).toHaveURL(/#\/user-guide\?item=kafka$/)
+  await page.reload()
+  await expect(page.getByRole("heading",{name:"Kibana Discover and evidence report",exact:true})).toBeVisible()
+  await page.getByPlaceholder("e.g. Kafka, SQL").fill("unmatched-topic-xyz")
+  await expect(page.getByText("No matching chapters",{exact:true})).toBeVisible()
+
 })

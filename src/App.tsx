@@ -39,6 +39,16 @@ import { TeamAdminPanel } from "./features/lab/TeamAdminPanel"
 import { MentorPanel, MentorFeedback } from "./features/lab/MentorPanel"
 import { LiveQAWorkspace } from "./features/lab/QaWorkspace"
 
+const SectionPracticeLink = lazy(async () => ({
+  default: (await import("./features/lab/SectionPracticePanel"))
+    .SectionPracticeLink,
+}))
+
+const SectionPracticePanel = lazy(async () => ({
+  default: (await import("./features/lab/SectionPracticePanel"))
+    .SectionPracticePanel,
+}))
+
 const UserGuide = lazy(async () => ({
   default: (await import("./features/lab/UserGuide")).UserGuide,
 }))
@@ -276,6 +286,11 @@ export default function App() {
       ),
   }
 
+  const showPractice =
+    page !== "user-guide" &&
+    (page !== "team-admin" || user.role === "ADMIN") &&
+    (page !== "mentor" || user.role === "MENTOR") &&
+    (page !== "mentor-feedback" || !user.role || user.role === "LEARNER")
   return (
     <AppErrorBoundary>
       <AppShell
@@ -290,7 +305,17 @@ export default function App() {
             {sessionError}
           </p>
         )}
+        {showPractice && (
+          <Suspense fallback={null}>
+            <SectionPracticeLink page={page} />
+          </Suspense>
+        )}
         <Suspense fallback={<PageLoader />}>{pages[page]}</Suspense>
+        {showPractice && (
+          <Suspense fallback={null}>
+            <SectionPracticePanel page={page} onNavigate={setPage} />
+          </Suspense>
+        )}
       </AppShell>
     </AppErrorBoundary>
   )

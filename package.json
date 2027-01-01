@@ -35,7 +35,7 @@
     "test:blind": "node --experimental-transform-types --test tests/blind-candidate.test.mjs",
     "test:contract": "node --experimental-transform-types --test tests/api-contract.test.mjs",
     "test:sprint": "node --experimental-transform-types --test tests/sprint-progress.test.mjs",
-    "test:standards": "node --experimental-transform-types --test tests/code-size.test.mjs tests/i18n.test.mjs && pnpm test:design && pnpm test:contract && pnpm test:sprint",
+    "test:standards": "node --experimental-transform-types --test tests/code-size.test.mjs tests/i18n.test.mjs tests/handbook.test.mjs && pnpm test:design && pnpm test:contract && pnpm test:sprint",
     "test:runtime": "node --test tests/emitted-runtime.test.mjs",
     "qa:security": "node --experimental-transform-types scripts/security-lab.mjs",
     "test:security-guard": "node --test tests/security-guard.test.mjs",

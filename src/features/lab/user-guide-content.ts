@@ -1,3 +1,4 @@
+import { exercises } from "./handbook-exercises.ts"
 import type { PageId } from "../../components/AppShell"
 import type { Language } from "../../i18n/Language"
 
@@ -356,7 +357,58 @@ export const guideText = (pair: Pair, language: Language) =>
   pair[language === "ru" ? 1 : 0]
 
 export const guideSource =
-  "https://github.com/maxs5/FinTest/tree/feat/fin-test-starting-balance"
+  "https://github.com/maxs5/FinTest/tree/feat/fin-test-expanded-handbook"
+
+function exerciseMarkdown(language: Language, chapter: string) {
+  const ru = language === "ru"
+  const text = (pair: Pair) => guideText(pair, language)
+  return exercises
+    .filter((item) => item.chapter === chapter)
+    .map((item) =>
+      [
+        "### " + text(item.title),
+        "**" +
+          (ru ? "Перед началом" : "Before you start") +
+          "**: " +
+          text(item.preparation),
+        item.actions
+          .map((step, index) => index + 1 + ". " + text(step))
+          .join("\n"),
+        ...(item.snippet
+          ? [
+              "**" +
+                text(item.snippet.label) +
+                "**\n\n```" +
+                item.snippet.language +
+                "\n" +
+                ((ru ? item.snippet.codeRu : undefined) ?? item.snippet.code) +
+                "\n```",
+            ]
+          : []),
+        "**" +
+          (ru
+            ? "Ожидаемый результат по контракту"
+            : "Expected result from the contract") +
+          "**: " +
+          text(item.expected),
+        "**" +
+          (ru ? "Что сохранить как evidence" : "Evidence to collect") +
+          "**: " +
+          text(item.evidence),
+        ...(item.cleanup
+          ? [
+              "**" +
+                (ru
+                  ? "Постусловие / восстановление"
+                  : "Postcondition / cleanup") +
+                "**: " +
+                text(item.cleanup),
+            ]
+          : []),
+      ].join("\n\n"),
+    )
+    .join("\n\n")
+}
 
 export function guideMarkdown(language: Language) {
   const title = guideText(
@@ -376,6 +428,8 @@ export function guideMarkdown(language: Language) {
           section.steps
             .map((step, index) => index + 1 + ". " + guideText(step, language))
             .join("\n") +
+          "\n\n" +
+          exerciseMarkdown(language, section.id) +
           "\n\n" +
           section.pages
             .map(
