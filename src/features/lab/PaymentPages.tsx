@@ -1,6 +1,6 @@
 import { ConsistencyChecks } from "./ConsistencyChecks"
 import { useTranslation } from "../../i18n/Language"
-import { useEffect, useRef, useState, type FormEvent } from "react"
+import { lazy, useEffect, useRef, useState, type FormEvent } from "react"
 import {
   Button,
   Card,
@@ -11,6 +11,10 @@ import {
 } from "../../components/ui"
 import { api, money, type AccountsPayload, ApiError } from "./client"
 import { useRead, ErrorText } from "./BankingPages"
+
+const PerformanceLab = lazy(async () => ({
+  default: (await import("./PerformanceLab")).PerformanceLab,
+}))
 
 type BankCard = {
   id: string
@@ -509,6 +513,7 @@ export function AgentQA() {
         )}
       />
       <ConsistencyChecks />
+      <PerformanceLab />
       <Card className="p-5 space-y-3">
         <h2 className="font-semibold">
           {tr("Agent custom automation workflow")}

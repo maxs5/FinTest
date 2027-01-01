@@ -1,5 +1,24 @@
 // Presentation strings only; API values and user content remain unchanged.
 export const ruUi: Record<string, string> = {
+  "Performance lab · k6": "Нагрузочное тестирование · k6",
+  "Run real bounded HTTP load locally against a fresh disposable bank. This website never sends load to the cloud API.":
+    "Реальная ограниченная HTTP-нагрузка на новый одноразовый локальный банк. Сайт не отправляет нагрузку на облачный API.",
+  "Install official k6 locally and project dependencies. Smoke: 1 VU × 5 iterations; load: 5 VUs × 10 iterations; two reads per iteration.":
+    "Установи официальный k6 и зависимости проекта. Smoke: 1 виртуальный пользователь × 5 итераций; Load: 5 × 10; два запроса чтения на итерацию.",
+  "Performance setup and exercises": "Настройка k6 и упражнения",
+  "Load local k6 JSON report": "Открыть локальный JSON-отчёт k6",
+  "Invalid or incomplete performance report.":
+    "Некорректный или неполный отчёт нагрузочного тестирования.",
+  "Supplied report · not independently verified":
+    "Предоставленный отчёт · независимо не подтверждён",
+  "Expected requests": "ожидаемых запросов",
+  "HTTP requests": "HTTP-запросы",
+  "HTTP error rate": "Доля HTTP-ошибок",
+  "Check success rate": "Доля успешных проверок",
+  "Import report into QA workspace": "Импортировать отчёт в QA Workspace",
+  "Local PGlite measurements are practice results, not production capacity or service-level guarantees.":
+    "Измерения локальной PGlite — учебные результаты, а не пропускная способность production или гарантии SLA.",
+
   "Contract passed": "Контракт соблюдён",
   "Contract failed": "Контракт нарушен",
   "Contract partly checked": "Контракт проверен частично",

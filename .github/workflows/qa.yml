@@ -23,6 +23,7 @@ jobs:
       - run: pnpm test:standards
       - run: pnpm test:kafka-guard
       - run: pnpm test:logs-guard
+      - run: pnpm test:performance-guard
       - run: pnpm build
       - name: Verify blind candidate manifest (developer only)
         run: pnpm test:blind
@@ -144,4 +145,35 @@ jobs:
         with:
           name: qa-logs-report
           path: qa-logs-report.json
+          if-no-files-found: ignore
+  performance-lab:
+    # Bounded local-only load; run only on its feature branches or explicit dispatch.
+    if: github.event_name == 'workflow_dispatch' || startsWith(github.ref_name, 'feat/fin-test-performance-')
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: corepack enable
+      - run: pnpm install --frozen-lockfile --ignore-scripts
+      - name: Get pinned official k6
+        shell: bash
+        run: |
+          curl --fail --location --max-time 90 -o "$RUNNER_TEMP/k6.tgz" https://github.com/grafana/k6/releases/download/v1.5.0/k6-v1.5.0-linux-amd64.tar.gz
+          echo "5ec7c7800ffedac41b9346c55fa7a4a73b4711b0d05d7226f1b8494748878263  $RUNNER_TEMP/k6.tgz" | sha256sum -c -
+          tar -xzf "$RUNNER_TEMP/k6.tgz" -C "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/k6-v1.5.0-linux-amd64" >> "$GITHUB_PATH"
+      - name: Run actual isolated k6 load via agent CLI
+        run: node scripts/qa-agent.mjs run performance > qa-performance-report.json
+      - name: Build UI and verify local MCP performance evidence
+        run: |
+          pnpm exec vite build
+          node --experimental-transform-types --test tests/performance-mcp.test.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: qa-performance-report
+          path: qa-performance-report.json
           if-no-files-found: ignore

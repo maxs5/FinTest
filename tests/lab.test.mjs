@@ -868,3 +868,18 @@ test("CONTRACT-HTTP: validate actual HTTP auth, balances, transfer, ledger, log 
  }
  const unauthorized=await request("/api/accounts");assert.equal(unauthorized.status,401);check("GET","/api/accounts",unauthorized)
 })
+
+test("QA-PERFORMANCE: import supplied local measurements, reject changed replay and foreign workspace",async()=>{
+ const suite=JSON.parse(await readFile(new URL("../public/openapi.json",import.meta.url),"utf8")).components.schemas.QaAction.oneOf.find(x=>x.properties.action.const==="report.import").properties.report.properties
+ assert.ok(suite.suite.enum.includes("performance"))
+ assert.equal(suite.checks.items.properties.evidence.type,"string")
+ const {randomUUID}=await import("node:crypto")
+ const supplied={runId:randomUUID(),suite:"performance",environment:"local-disposable-pglite",checks:[{name:"PERF fixture control: p95",status:"passed",evidence:JSON.stringify({p95Ms:42})}]}
+ const result=await qa("report.import",{report:supplied});assert.equal(result.status,200);assert.equal(result.body.data.source,"IMPORTED")
+ const found=(await workspace()).results.find(r=>r.run_id===result.body.data.id)
+ assert.equal(JSON.parse(found.evidence).p95Ms,42)
+ assert.equal((await qa("report.import",{report:supplied})).body.data.replayed,true)
+ assert.equal((await qa("report.import",{report:{...supplied,checks:[{...supplied.checks[0],evidence:"changed"}]}})).status,409)
+ assert.ok(!(await workspace(otherQa.cookie)).runs.some(r=>r.id===result.body.data.id))
+ assert.equal((await qa("report.import",{report:{...supplied,runId:randomUUID(),environment:"QA"}})).status,400)
+})
