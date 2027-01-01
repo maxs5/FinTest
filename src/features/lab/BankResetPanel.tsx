@@ -57,7 +57,7 @@ export function BankResetPanel({ onReset }: { onReset: () => Promise<void> }) {
       <h2 className="font-semibold">{tr("Reset training bank")}</h2>
       <p className="text-sm text-muted">
         {tr(
-          "Start with a new EUR 1000 account and empty recipient balance. Cards, payments, transfers, exchange history, and active scenarios are cleared. Your login, requirements, test cases, runs, bugs, releases and audit evidence are preserved. Previous account and card IDs stop working.",
+          "Start with a new EUR 100000 account and empty recipient balance. Cards, payments, transfers, exchange history, and active scenarios are cleared. Your login, requirements, test cases, runs, bugs, releases and audit evidence are preserved. Previous account and card IDs stop working.",
         )}
       </p>
       {!open && (

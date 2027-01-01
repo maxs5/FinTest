@@ -64,7 +64,7 @@ test("UI-01: registration, freeze, payment replay and FX persist", async ({
   expect(
     data.accounts.find((a: { currency: string }) => a.currency === "EUR")
       .balance,
-  ).toBe("880.00000000")
+  ).toBe("99880.00000000")
   expect(
     data.accounts.find((a: { currency: string }) => a.currency === "USD")
       .balance,
@@ -211,7 +211,7 @@ test("UI-02: create linked requirement, case, run, failed result and defect", as
     page
       .locator("section")
       .filter({ has: page.getByRole("heading", { name: "Training account" }) })
-      .getByText("EUR 985.00", { exact: true }),
+      .getByText("EUR 99985.00", { exact: true }),
   ).toBeVisible()
   await page.getByRole("button", { name: "Reset bank data" }).click()
   await expect(
@@ -222,7 +222,7 @@ test("UI-02: create linked requirement, case, run, failed result and defect", as
     page
       .locator("section")
       .filter({ has: page.getByRole("heading", { name: "Training account" }) })
-      .getByText("EUR 985.00", { exact: true }),
+      .getByText("EUR 99985.00", { exact: true }),
   ).toBeVisible()
   await page.getByRole("button", { name: "Reset bank data" }).click()
   await page.getByLabel("Type RESET to confirm").fill("RESET")
@@ -234,7 +234,7 @@ test("UI-02: create linked requirement, case, run, failed result and defect", as
     page
       .locator("section")
       .filter({ has: page.getByRole("heading", { name: "Training account" }) })
-      .getByText("EUR 1000.00", { exact: true }),
+      .getByText("EUR 100000.00", { exact: true }),
   ).toBeVisible()
   const restored = (await (await page.request.get("/api/accounts")).json()).data
   expect(restored.accounts[0].id).not.toBe(initial.accounts[0].id)

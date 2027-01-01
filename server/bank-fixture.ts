@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto"
 import type { Queryable } from "./lab-service.ts"
 
-export const initialBankBalance = "1000.00"
+export const initialBankBalance = "100000.00"
 
 export async function seedBankWorkspace(
   tx: Queryable,

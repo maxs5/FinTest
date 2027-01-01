@@ -62,21 +62,53 @@ test("accounts and recipients are real, scoped, and inaccessible anonymously",as
   assert.equal(a.body.data.accounts.length,1);assert.equal(b.body.data.accounts.length,1)
   aliceAccount=a.body.data.accounts[0];bobAccount=b.body.data.accounts[0];aliceRecipient=a.body.data.recipients[0]
   assert.notEqual(aliceAccount.id,bobAccount.id)
-  assert.equal(aliceAccount.balance,"1000.00000000")
+  assert.equal(aliceAccount.balance,"100000.00000000")
+  assert.equal(aliceAccount.available_balance,"100000.00000000")
+  assert.equal(bobAccount.balance,"100000.00000000")
+  assert.equal(bobAccount.available_balance,"100000.00000000")
+  for(const [user,account] of [[alice,aliceAccount],[bob,bobAccount]]){
+    const ledger=(await request("/api/transactions",{cookie:user.cookie})).body.data
+    assert.equal(ledger.length,1)
+    assert.equal(ledger[0].account_id,account.id)
+    assert.equal(ledger[0].type,"DEPOSIT")
+    assert.equal(ledger[0].direction,"CREDIT")
+    assert.equal(ledger[0].amount,"100000.00000000")
+    assert.equal(ledger[0].balance_after,"100000.00000000")
+  }
   assert.ok(!JSON.stringify(a.body).includes(bobAccount.id))
+})
+test("BANK-FUNDS: a new learner can use all 100000 EUR, with exact ledger and insufficient funds enforcement",async()=>{
+  const learner=await signup("large-balance")
+  assert.equal(learner.status,201)
+  const before=(await request("/api/accounts",{cookie:learner.cookie})).body.data
+  const [account]=before.accounts,[recipient]=before.recipients
+  const send=(amount,key)=>request("/api/transfers",{method:"POST",cookie:learner.cookie,body:{sourceAccountId:account.id,destinationAccountId:recipient.id,amount,idempotencyKey:key}})
+  assert.equal((await send("100000.01","over")).status,409)
+  const result=await send("100000.00","all-funds")
+  assert.equal(result.status,201)
+  assert.equal((await send("100000.00","all-funds")).status,200)
+  assert.equal((await send("0.01","empty")).status,409)
+  const after=(await request("/api/accounts",{cookie:learner.cookie})).body.data
+  assert.equal(after.accounts[0].balance,"0.00000000")
+  assert.equal(after.accounts[0].available_balance,"0.00000000")
+  assert.equal((await pg.query("SELECT count(*)::int n FROM transfers WHERE source_account_id=$1",[account.id])).rows[0].n,1)
+  assert.equal((await pg.query("SELECT balance::text FROM accounts WHERE id=$1",[recipient.id])).rows[0].balance,"100000.00000000")
+  const ledger=(await pg.query("SELECT direction,amount::text FROM transactions WHERE reference=$1 ORDER BY direction",[result.body.data.id])).rows
+  assert.deepEqual(ledger,[{direction:"CREDIT",amount:"100000.00000000"},{direction:"DEBIT",amount:"100000.00000000"}])
+  assert.equal((await request("/api/accounts",{cookie:bob.cookie})).body.data.accounts[0].balance,"100000.00000000")
 })
 test("an invalid origin and foreign account are rejected without changing balances",async()=>{
   assert.equal((await request("/api/transfers",{method:"POST",cookie:alice.cookie,headers:{Origin:"https://unrelated.example"},body:{}})).status,403)
   assert.equal((await transfer(alice.cookie,{sourceAccountId:bobAccount.id})).status,404)
   assert.equal((await transfer(alice.cookie,{destinationAccountId:bobAccount.id})).status,404)
-  assert.equal((await request("/api/accounts",{cookie:alice.cookie})).body.data.accounts[0].balance,"1000.00000000")
+  assert.equal((await request("/api/accounts",{cookie:alice.cookie})).body.data.accounts[0].balance,"100000.00000000")
 })
 test("a completed transfer persists two ledger rows, exact debit/credit, and audit request ID",async()=>{
   const r=await transfer(alice.cookie);assert.equal(r.status,201)
   assert.equal(r.body.data.amount,"125.05000000")
   assert.equal(r.body.meta.requestId,r.headers.get("x-request-id"))
   const accounts=(await request("/api/accounts",{cookie:alice.cookie})).body.data.accounts
-  assert.equal(accounts[0].balance,"874.95000000")
+  assert.equal(accounts[0].balance,"99874.95000000")
   const {rows}=await pg.query("SELECT balance::text FROM accounts WHERE id=$1",[aliceRecipient.id])
   assert.equal(rows[0].balance,"125.05000000")
   const ledger=(await pg.query("SELECT direction,amount::text FROM transactions WHERE reference=$1 ORDER BY direction",[r.body.data.id])).rows
@@ -91,15 +123,15 @@ test("replaying the same key is safe; conflicting payload is rejected",async()=>
   const replay=await transfer(alice.cookie,{amount:"125.050"});assert.equal(replay.status,400)
   const r=await transfer(alice.cookie);assert.equal(r.status,200);assert.equal(r.body.data.replayed,true)
   assert.equal((await transfer(alice.cookie,{amount:"125.06"})).status,409)
-  assert.equal((await request("/api/accounts",{cookie:alice.cookie})).body.data.accounts[0].balance,"874.95000000")
-  assert.equal((await pg.query("SELECT count(*)::int AS n FROM transfers")).rows[0].n,1)
+  assert.equal((await request("/api/accounts",{cookie:alice.cookie})).body.data.accounts[0].balance,"99874.95000000")
+  assert.equal((await pg.query("SELECT count(*)::int AS n FROM transfers WHERE source_account_id=$1",[aliceAccount.id])).rows[0].n,1)
 })
 test("boundary, malformed, and insufficient funds requests do not persist transfers",async()=>{
   for(const amount of ["0","-5","0.001","1e3","NaN","10000000000"]){
     assert.equal((await transfer(alice.cookie,{amount,idempotencyKey:"bad-"+amount})).status,400,amount)
   }
-  assert.equal((await transfer(alice.cookie,{amount:"874.96",idempotencyKey:"exceeds"})).status,409)
-  assert.equal((await pg.query("SELECT count(*)::int AS n FROM transfers")).rows[0].n,1)
+  assert.equal((await transfer(alice.cookie,{amount:"99874.96",idempotencyKey:"exceeds"})).status,409)
+  assert.equal((await pg.query("SELECT count(*)::int AS n FROM transfers WHERE source_account_id=$1",[aliceAccount.id])).rows[0].n,1)
 })
 test("forced audit write failure rolls back debit, credit, transfer and ledger together",async()=>{
   await pg.exec("CREATE FUNCTION training_fail_audit() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'test rollback'; END $$; CREATE TRIGGER training_fail_audit BEFORE INSERT ON audit_log FOR EACH ROW EXECUTE FUNCTION training_fail_audit()")
@@ -107,8 +139,8 @@ test("forced audit write failure rolls back debit, credit, transfer and ledger t
     const r=await transfer(alice.cookie,{amount:"10.00",idempotencyKey:"forced-rollback"})
     assert.equal(r.status,503)
     const {rows}=await pg.query("SELECT balance::text FROM accounts WHERE id=$1",[aliceAccount.id])
-    assert.equal(rows[0].balance,"874.95000000")
-    assert.equal((await pg.query("SELECT count(*)::int AS n FROM transfers")).rows[0].n,1)
+    assert.equal(rows[0].balance,"99874.95000000")
+    assert.equal((await pg.query("SELECT count(*)::int AS n FROM transfers WHERE source_account_id=$1",[aliceAccount.id])).rows[0].n,1)
   }finally{await pg.exec("DROP TRIGGER training_fail_audit ON audit_log; DROP FUNCTION training_fail_audit()")}
 })
 test("session logout revokes server authorization",async()=>{
@@ -140,12 +172,12 @@ test("CARD-01: create synthetic virtual card; ownership and input validation",as
 test("CARD-02: freeze prevents purchase; unblock restores it",async()=>{
   assert.equal((await cardUpdate("freeze")).body.data.status,"FROZEN")
   assert.equal((await pay()).body.error,"CARD_NOT_ACTIVE")
-  assert.equal(await balance(),"1000.00000000")
+  assert.equal(await balance(),"100000.00000000")
   assert.equal((await cardUpdate("unfreeze")).body.data.status,"ACTIVE")
 })
 test("PAY-01: 201 payment debits once, ledger and audit match",async()=>{
   const r=await pay();assert.equal(r.status,201);payRecord=r.body.data
-  assert.equal(await balance(),"974.50000000")
+  assert.equal(await balance(),"99974.50000000")
   const cards=(await request("/api/cards",{cookie:payUser.cookie})).body.data
   assert.equal(cards[0].daily_spent,"25.50000000")
   const ledger=(await request("/api/transactions",{cookie:payUser.cookie})).body.data.find(x=>x.reference===payRecord.id)
@@ -160,15 +192,15 @@ test("PAY-02: replay, conflict, foreign card and decimal boundaries",async()=>{
   assert.equal((await pay({amount:"25.51"})).status,409)
   assert.equal((await pay({cardId:otherCard.id,idempotencyKey:"foreign"})).status,404)
   for(const amount of ["0","-1","0.001","1e3"])assert.equal((await pay({amount,idempotencyKey:amount})).status,400)
-  assert.equal(await balance(),"974.50000000")
+  assert.equal(await balance(),"99974.50000000")
 })
 test("PAY-03: exact limit boundary, insufficient balance rollback and UTC reset",async()=>{
   assert.equal((await pay({amount:"74.51",idempotencyKey:"over"})).body.error,"DAILY_LIMIT_EXCEEDED")
   assert.equal((await pay({amount:"74.50",idempotencyKey:"at-limit"})).status,201)
   assert.equal((await pay({amount:"0.01",idempotencyKey:"after-limit"})).status,409)
-  assert.equal(await balance(),"900.00000000")
-  await cardUpdate("limit",{limit:"2000.00"})
-  assert.equal((await pay({amount:"901.00",idempotencyKey:"insufficient"})).status,409)
+  assert.equal(await balance(),"99900.00000000")
+  await cardUpdate("limit",{limit:"200000.00"})
+  assert.equal((await pay({amount:"99901.00",idempotencyKey:"insufficient"})).status,409)
   assert.equal((await request("/api/cards",{cookie:payUser.cookie})).body.data[0].daily_spent,"100.00000000")
   await pg.query("UPDATE cards SET spending_day=(NOW() AT TIME ZONE 'UTC')::date-1 WHERE id=$1",[payCard.id])
   assert.equal((await request("/api/cards",{cookie:payUser.cookie})).body.data[0].daily_spent,"0.00000000")
@@ -180,13 +212,13 @@ test("FAULT-01: isolated one-shot response loss, committed payment recovered by 
   assert.equal(s.status,200);assert.equal((await request("/api/scenarios",{cookie:bob.cookie})).body.data.mode,"NONE")
   const r=await pay({amount:"10.00",idempotencyKey:"lost"})
   assert.equal(r.status,503);assert.equal(r.body.error,"SIMULATED_RESPONSE_LOST")
-  assert.equal(await balance(),"889.00000000")
+  assert.equal(await balance(),"99889.00000000")
   const log=(await request("/api/logs",{cookie:payUser.cookie})).body.data.find(x=>x.metadata.requestId===r.headers.get("x-request-id"))
   assert.equal(log.metadata.simulatedResponseLoss,true)
   assert.equal((await request("/api/scenarios",{cookie:payUser.cookie})).body.data.mode,"NONE")
   const replay=await pay({amount:"10.00",idempotencyKey:"lost"})
   assert.equal(replay.status,200);assert.equal(replay.body.data.replayed,true)
-  assert.equal(await balance(),"889.00000000")
+  assert.equal(await balance(),"99889.00000000")
 })
 test("FX-01: fixed quote, exact fee and conversion, dual ledger",async()=>{
   const quote=(await request("/api/exchange",{cookie:payUser.cookie})).body.data.quote
@@ -194,7 +226,7 @@ test("FX-01: fixed quote, exact fee and conversion, dual ledger",async()=>{
   assert.equal((await fx({sourceAccountId:bobAccount.id})).status,404)
   const r=await fx();assert.equal(r.status,201);exchangeRecord=r.body.data
   assert.equal(exchangeRecord.fee,"1.00000000");assert.equal(exchangeRecord.received,"108.90000000")
-  assert.equal(await balance(),"789.00000000");assert.equal(await balance("USD"),"108.90000000")
+  assert.equal(await balance(),"99789.00000000");assert.equal(await balance("USD"),"108.90000000")
   const rows=(await request("/api/transactions",{cookie:payUser.cookie})).body.data.filter(t=>t.reference===exchangeRecord.id)
   assert.deepEqual(rows.map(t=>t.direction).sort(),["CREDIT","DEBIT"])
   assert.equal((await request("/api/exchange",{cookie:bob.cookie})).body.data.history.length,0)
@@ -202,8 +234,8 @@ test("FX-01: fixed quote, exact fee and conversion, dual ledger",async()=>{
 test("FX-02: replay and conflicting key, insufficient balance cannot credit destination",async()=>{
   const r=await fx();assert.equal(r.status,200);assert.equal(r.body.data.id,exchangeRecord.id)
   assert.equal((await fx({amount:"101.00"})).status,409)
-  assert.equal((await fx({amount:"790.00",idempotencyKey:"over"})).status,409)
-  assert.equal(await balance(),"789.00000000");assert.equal(await balance("USD"),"108.90000000")
+  assert.equal((await fx({amount:"99790.00",idempotencyKey:"over"})).status,409)
+  assert.equal(await balance(),"99789.00000000");assert.equal(await balance("USD"),"108.90000000")
   assert.equal((await request("/api/exchange",{cookie:payUser.cookie})).body.data.history.length,1)
 })
 test("FAULT-02: default deployed handler blocks scenario activation",async()=>{
@@ -332,14 +364,14 @@ test("RESET-01: explicit confirmation and authenticated own learner only; reset 
   assert.deepEqual((await request("/api/accounts",{cookie:qaUser.cookie})).body.data,before)
   const z=await reset(qaUser.cookie);assert.equal(z.status,200);assert.equal(z.body.data.replayed,false);resetReceipt=z.body.data
   resetFresh=(await request("/api/accounts",{cookie:qaUser.cookie})).body.data
-  assert.equal(resetFresh.accounts.length,1);assert.equal(resetFresh.accounts[0].balance,"1000.00000000");assert.equal(resetFresh.accounts[0].available_balance,"1000.00000000")
+  assert.equal(resetFresh.accounts.length,1);assert.equal(resetFresh.accounts[0].balance,"100000.00000000");assert.equal(resetFresh.accounts[0].available_balance,"100000.00000000")
   assert.notEqual(resetFresh.accounts[0].id,a.id);assert.notEqual(resetFresh.recipients[0].id,r.id)
   assert.equal((await pg.query("SELECT balance::text FROM accounts WHERE id=$1",[resetFresh.recipients[0].id])).rows[0].balance,"0.00000000")
   assert.deepEqual((await request("/api/accounts",{cookie:bob.cookie})).body.data,otherBank)
   assert.deepEqual(await workspace(),resetDocSnapshot)
   for(const path of ["/api/cards","/api/payments"]){assert.deepEqual((await request(path,{cookie:qaUser.cookie})).body.data,[])}
   assert.deepEqual((await request("/api/exchange",{cookie:qaUser.cookie})).body.data.history,[])
-  const txs=(await request("/api/transactions",{cookie:qaUser.cookie})).body.data;assert.equal(txs.length,1);assert.equal(txs[0].type,"DEPOSIT")
+  const txs=(await request("/api/transactions",{cookie:qaUser.cookie})).body.data;assert.equal(txs.length,1);assert.equal(txs[0].type,"DEPOSIT");assert.equal(txs[0].amount,"100000.00000000");assert.equal(txs[0].balance_after,"100000.00000000")
   assert.equal((await pg.query("SELECT count(*)::int n FROM lab_scenarios WHERE user_id=$1",[qaUser.body.data.id])).rows[0].n,0)
   assert.equal((await pg.query("SELECT count(*)::int n FROM transfers WHERE source_account_id=$1",[a.id])).rows[0].n,0)
   const logs=(await request("/api/logs",{cookie:qaUser.cookie})).body.data
@@ -351,7 +383,7 @@ test("RESET-02: replay cannot wipe a newly created transaction, concurrent ident
   const a=resetFresh.accounts[0],r=resetFresh.recipients[0]
   assert.equal((await post("/api/transfers",qaUser.cookie,{sourceAccountId:a.id,destinationAccountId:r.id,amount:"5.00",idempotencyKey:"after-reset-transfer"})).status,201)
   const replay=await reset(qaUser.cookie);assert.equal(replay.status,200);assert.equal(replay.body.data.replayed,true);assert.equal(replay.body.data.resetId,resetReceipt.resetId)
-  assert.equal((await request("/api/accounts",{cookie:qaUser.cookie})).body.data.accounts[0].balance,"995.00000000")
+  assert.equal((await request("/api/accounts",{cookie:qaUser.cookie})).body.data.accounts[0].balance,"99995.00000000")
   const two=await Promise.all([reset(qaUser.cookie,{idempotencyKey:"concurrent-reset"}),reset(qaUser.cookie,{idempotencyKey:"concurrent-reset"})])
   assert.deepEqual(two.map(v=>v.status),[200,200]);assert.deepEqual(two.map(v=>v.body.data.replayed).sort(),[false,true]);assert.equal(two[0].body.data.resetId,two[1].body.data.resetId)
   assert.deepEqual(await workspace(),resetDocSnapshot)
@@ -601,7 +633,7 @@ test("SQL-01: read-only teaching snapshot includes both transfer ledger entries 
   const r=await request("/api/sql-snapshot",{cookie:owner.cookie});assert.equal(r.status,200)
   const snap=r.body.data;assert.equal(snap.rowLimit,100);assert.deepEqual(snap.truncated,[])
   assert.equal(snap.tables.accounts.length,2)
-  assert.equal(snap.tables.accounts.find(x=>x.account_role==="OWN").balance,"980.00000000")
+  assert.equal(snap.tables.accounts.find(x=>x.account_role==="OWN").balance,"99980.00000000")
   assert.equal(snap.tables.accounts.find(x=>x.account_role==="RECIPIENT").balance,"20.00000000")
   const ledger=snap.tables.transactions.filter(x=>x.reference===moved.body.data.id)
   assert.deepEqual(ledger.map(x=>x.direction).sort(),["CREDIT","DEBIT"])

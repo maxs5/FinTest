@@ -108,8 +108,8 @@ jobs:
           path: qa-kafka-report.json
           if-no-files-found: ignore
   logs-lab:
-    # Run the resource-intensive, free local stack only for the log lab branch.
-    if: startsWith(github.ref_name, 'feat/fin-test-kibana-') || startsWith(github.ref_name, 'feat/fin-test-kafka-kibana-')
+    # Run the resource-intensive, free local stack for log lab and balance changes.
+    if: startsWith(github.ref_name, 'feat/fin-test-kibana-') || (startsWith(github.ref_name, 'feat/fin-test-kafka-kibana-') || startsWith(github.ref_name, 'feat/fin-test-starting-balance'))
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -145,12 +145,12 @@ jobs:
           echo "ELASTIC_HOME=$RUNNER_TEMP/elasticsearch-9.6.0" >> "$GITHUB_ENV"
           echo "KIBANA_HOME=$RUNNER_TEMP/kibana-9.6.0" >> "$GITHUB_ENV"
       - uses: actions/setup-java@v4
-        if: startsWith(github.ref_name, 'feat/fin-test-kafka-kibana-')
+        if: (startsWith(github.ref_name, 'feat/fin-test-kafka-kibana-') || startsWith(github.ref_name, 'feat/fin-test-starting-balance'))
         with:
           distribution: temurin
           java-version: "21"
       - name: Get pinned Kafka for correlation lab
-        if: startsWith(github.ref_name, 'feat/fin-test-kafka-kibana-')
+        if: (startsWith(github.ref_name, 'feat/fin-test-kafka-kibana-') || startsWith(github.ref_name, 'feat/fin-test-starting-balance'))
         run: |
           curl --fail --location --max-time 120 -o "$RUNNER_TEMP/kafka.tgz" https://archive.apache.org/dist/kafka/4.4.0/kafka_2.13-4.4.0.tgz
           echo "f5ceba8a265ab6bb2d68362b1f6859a95e15d60ef92ba83b43fdf065b557dc18e98d6383c15b9977320e25b3a2c8b6f11decb17b0fa6c0f163423793a0eb95cb  $RUNNER_TEMP/kafka.tgz" | sha512sum -c -
@@ -158,14 +158,14 @@ jobs:
           rm "$RUNNER_TEMP/kafka.tgz"
           echo "KAFKA_HOME=$RUNNER_TEMP/kafka_2.13-4.4.0" >> "$GITHUB_ENV"
       - name: Run real Kafka, Elasticsearch and Kibana correlation
-        if: startsWith(github.ref_name, 'feat/fin-test-kafka-kibana-')
+        if: (startsWith(github.ref_name, 'feat/fin-test-kafka-kibana-') || startsWith(github.ref_name, 'feat/fin-test-starting-balance'))
         run: |
           if ! bash scripts/kafka/run-local.sh --correlate > qa-correlation-report.json; then
             cat qa-correlation-report.json
             exit 1
           fi
       - uses: actions/upload-artifact@v4
-        if: always() && startsWith(github.ref_name, 'feat/fin-test-kafka-kibana-')
+        if: always() && (startsWith(github.ref_name, 'feat/fin-test-kafka-kibana-') || startsWith(github.ref_name, 'feat/fin-test-starting-balance'))
         with:
           name: qa-correlation-report
           path: qa-correlation-report.json
@@ -184,8 +184,8 @@ jobs:
           path: qa-logs-report.json
           if-no-files-found: ignore
   performance-lab:
-    # Bounded local-only load; run only on its feature branches or explicit dispatch.
-    if: github.event_name == 'workflow_dispatch' || startsWith(github.ref_name, 'feat/fin-test-performance-')
+    # Bounded local-only load; run on its feature branches, balance changes or explicit dispatch.
+    if: github.event_name == 'workflow_dispatch' || startsWith(github.ref_name, 'feat/fin-test-performance-') || startsWith(github.ref_name, 'feat/fin-test-starting-balance')
     runs-on: ubuntu-latest
     timeout-minutes: 4
     steps:

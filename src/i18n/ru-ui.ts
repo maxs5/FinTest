@@ -358,8 +358,8 @@ export const ruUi: Record<string, string> = {
   "Sending…": "Отправка…",
   "Send request": "Отправить запрос",
   "Reset training bank": "Сброс учебного банка",
-  "Start with a new EUR 1000 account and empty recipient balance. Cards, payments, transfers, exchange history, and active scenarios are cleared. Your login, requirements, test cases, runs, bugs, releases and audit evidence are preserved. Previous account and card IDs stop working.":
-    "Начните с нового счёта на 1000 EUR и нулевого баланса получателя. Карты, платежи, переводы, история обмена и активные сценарии очищаются. Вход, требования, тест-кейсы, прогоны, дефекты, релизы и аудит сохраняются. Старые ID счетов и карт перестают работать.",
+  "Start with a new EUR 100000 account and empty recipient balance. Cards, payments, transfers, exchange history, and active scenarios are cleared. Your login, requirements, test cases, runs, bugs, releases and audit evidence are preserved. Previous account and card IDs stop working.":
+    "Начните с нового счёта на 100 000 EUR и нулевого баланса получателя. Карты, платежи, переводы, история обмена и активные сценарии очищаются. Вход, требования, тест-кейсы, прогоны, дефекты, релизы и аудит сохраняются. Старые ID счетов и карт перестают работать.",
   "Reset bank data": "Сбросить банковские данные",
   "Type RESET to confirm": "Введите RESET для подтверждения",
   "Resetting…": "Сброс…",

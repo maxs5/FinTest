@@ -39,8 +39,8 @@ export const guideSections: GuideSection[] = [
     title: ["Accounts, transfers and history", "Счета, переводы и история"],
     steps: [
       [
-        "Open Accounts and record the available EUR balance. Open Transfer money, choose source and synthetic recipient, enter a small amount and submit. Check the confirmation and Request ID.",
-        "Открой «Счета», запиши доступный EUR-баланс. В «Переводе» выбери счёт и учебного получателя, введи небольшую сумму и отправь. Проверь подтверждение и Request ID.",
+        "Registration and voluntary bank reset start with EUR 100000. Deploying this version does not overwrite existing account balances or history. Reset only when you want to clear your own bank. Open Accounts and record the available EUR balance. Open Transfer money, choose source and synthetic recipient, enter a small amount and submit. Check the confirmation and Request ID.",
+        "При регистрации и добровольном сбросе начальный баланс 100 000 EUR. Обновление версии не перезаписывает существующие остатки и историю. Сбрасывай банк только если хочешь очистить свои операции. Открой «Счета», запиши доступный EUR-баланс. В «Переводе» выбери счёт и учебного получателя, введи небольшую сумму и отправь. Проверь подтверждение и Request ID.",
       ],
       [
         "Read Transactions and the new balance. Compare the money debited to the amount and verify ledger in SQL Lab. Try valid/invalid amounts and insufficient funds on your own training data; compare to the contract, not guesses.",
@@ -127,8 +127,8 @@ export const guideSections: GuideSection[] = [
         "При расхождении с контрактом запиши FAILED в нужном прогоне, затем создай баг из результата: заголовок, шаги, фактический/ожидаемый результат, окружение, evidence и серьёзность. Не заводи выдуманные баги.",
       ],
       [
-        "After FIXED, perform a fresh retest in the appropriate newer candidate version, capture a new Request ID and link the new result to the same case. Mark VERIFIED only with valid retest evidence; reopen if still failing. Candidate state is separate from the normal bank.",
-        "После FIXED выполни новый ретест в подходящей более новой версии кандидата, сохрани новый Request ID и привяжи результат к тому же ТК. VERIFIED только с подтверждённым ретестом; при повторном сбое переоткрой. Состояние кандидата отдельно от обычного банка.",
+        "After FIXED, perform a fresh retest in the appropriate newer candidate version, capture a new Request ID and link the new result to the same case. Mark VERIFIED only with valid retest evidence; reopen if still failing. Candidate state and its opening balance are separate from the normal bank.",
+        "После FIXED выполни новый ретест в подходящей более новой версии кандидата, сохрани новый Request ID и привяжи результат к тому же ТК. VERIFIED только с подтверждённым ретестом; при повторном сбое переоткрой. Состояние кандидата и его начальный баланс отдельно от обычного банка.",
       ],
     ],
     pages: [
@@ -356,7 +356,7 @@ export const guideText = (pair: Pair, language: Language) =>
   pair[language === "ru" ? 1 : 0]
 
 export const guideSource =
-  "https://github.com/maxs5/FinTest/tree/feat/fin-test-kafka-kibana-correlation"
+  "https://github.com/maxs5/FinTest/tree/feat/fin-test-starting-balance"
 
 export function guideMarkdown(language: Language) {
   const title = guideText(

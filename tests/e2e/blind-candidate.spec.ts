@@ -44,5 +44,5 @@ test("UI-11: blind candidate actual UI/API discrepancy, evidence and reset remai
   await expect(page.getByLabel("EUR balance",{exact:true})).toHaveText("EUR 1000.00")
   await expect(page.getByText(/HTTP 201 · transfer/)).toBeVisible()
   const accounts=(await(await page.request.get("/api/accounts")).json()).data.accounts
-  expect(Number(accounts[0].balance)).toBe(1000)
+  expect(Number(accounts[0].balance)).toBe(100000)
 })
