@@ -55,6 +55,7 @@ test("MCP-02: execute actual regression and persist imported evidence linked to 
   assert.equal(r.report.status,"passed")
   assert.ok(r.report.summary.total>=26)
   assert.equal(r.report.summary.total,r.report.summary.passed)
+  assert.ok(r.report.checks.some(c=>c.name.startsWith("CONTRACT-HTTP:")&&c.status==="passed"))
   const w=(await call("qa_workspace")).data
   const results=w.results.filter(x=>x.run_id===r.run.id)
   assert.equal(results.length,r.report.summary.total)

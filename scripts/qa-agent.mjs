@@ -12,7 +12,7 @@ const catalog = {
   requirements: "docs/qa-agent-workflow.md",
   openapi: "public/openapi.json",
   suites: [
-    {id:"regression", description:"Real HTTP + PostgreSQL-compatible integration checks: auth, ownership, transfer, cards, payments, exchange, ledger, audit, scoped access, transactional outbox and simulated consumer failure, practice tickets, isolated release candidates and bounded SQL snapshots and correlated trace evidence and read-only consistency assertions",readOnlyOutsideSandbox:true},
+    {id:"regression", description:"Real HTTP + PostgreSQL-compatible integration checks: auth, ownership, transfer, cards, payments, exchange, ledger, audit, scoped access, transactional outbox and simulated consumer failure, practice tickets, isolated release candidates and bounded SQL snapshots and correlated trace evidence and read-only consistency assertions; actual OpenAPI response contract validation",readOnlyOutsideSandbox:true},
     {id:"kafka",description:"Real loopback Apache Kafka: disposable bank outbox, duplicate delivery, retry, dead-letter, redrive, consumer offsets and request trace",prerequisites:["Running loopback broker; see docs/kafka-lab.md"],readOnlyOutsideSandbox:true},
     {id:"logs",description:"Real Elasticsearch + Kibana Basic: HTTP 503, payment audit, retry, Request ID, exact index and data view",prerequisites:["Dedicated local Elastic Basic 9.6.0 stack; see docs/logs-lab.md"],readOnlyOutsideSandbox:true},
     {id:"browser",description:"Real Playwright Chromium workflow against local disposable server: registration, freeze, payment replay, lost response and FX",prerequisites:["pnpm build","pnpm exec playwright install chromium"],readOnlyOutsideSandbox:true},

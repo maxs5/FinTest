@@ -846,3 +846,25 @@ test("READY-06: compare owned releases in one environment; exact cases and lates
  assert.ok(!Object.hasOwn((await request("/api/qa?"+query,{cookie:readyUser.cookie})).body.data,"comparison"))
  assert.deepEqual((await request("/api/qa",{cookie:readyUser.cookie})).body.data,before)
 })
+
+test("CONTRACT-HTTP: validate actual HTTP auth, balances, transfer, ledger, log and error response",async()=>{
+ const {validateApiContract}=await import("../shared/api-contract.ts")
+ const spec=JSON.parse(await readFile(new URL("../public/openapi.json",import.meta.url),"utf8"))
+ const learner=await signup("contract-http-user")
+ assert.equal(learner.status,201)
+ function check(method,path,r){
+  const report=validateApiContract(spec,{method,path,status:r.status,contentType:r.headers.get("content-type"),requestId:r.headers.get("x-request-id"),bodyText:JSON.stringify(r.body)})
+  assert.equal(report.outcome,"PASSED",JSON.stringify(report));assert.equal(report.schemaChecked,true)
+ }
+ check("POST","/api/auth",learner)
+ const session=await request("/api/auth",{cookie:learner.cookie});check("GET","/api/auth",session)
+ const a=await request("/api/accounts",{cookie:learner.cookie});check("GET","/api/accounts",a)
+ const input={sourceAccountId:a.body.data.accounts[0].id,destinationAccountId:a.body.data.recipients[0].id,amount:"12.34",idempotencyKey:"contract-transfer"}
+ const first=await post("/api/transfers",learner.cookie,input);assert.equal(first.status,201);check("POST","/api/transfers",first)
+ const replay=await post("/api/transfers",learner.cookie,input);assert.equal(replay.status,200);check("POST","/api/transfers",replay)
+ const negative=await post("/api/transfers",learner.cookie,{...input,amount:"0"});assert.equal(negative.status,400);check("POST","/api/transfers",negative)
+ for(const path of ["/api/transactions","/api/logs","/api/cards","/api/payments","/api/exchange","/api/qa"]){
+  const res=await request(path,{cookie:learner.cookie});assert.equal(res.status,200);check("GET",path,res)
+ }
+ const unauthorized=await request("/api/accounts");assert.equal(unauthorized.status,401);check("GET","/api/accounts",unauthorized)
+})

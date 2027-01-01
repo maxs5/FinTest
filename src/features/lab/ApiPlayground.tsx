@@ -1,6 +1,8 @@
 import { TraceLink } from "./TraceLink"
 import { useTranslation } from "../../i18n/Language"
 import { useState } from "react"
+import type { ContractReport } from "../../../shared/api-contract"
+import { ContractResult } from "./ContractResult"
 import { Button, Card, inputClass, PageHeader } from "../../components/ui"
 export function LiveApiPlayground() {
   const tr = useTranslation()
@@ -12,11 +14,15 @@ export function LiveApiPlayground() {
   const [status, setStatus] = useState("")
   const [requestId, setRequestId] = useState<string | null>(null)
   const [pending, setPending] = useState(false)
+  const [contract, setContract] = useState<ContractReport | null>(null)
+  const [contractUnavailable, setContractUnavailable] = useState(false)
   async function send() {
     setPending(true)
     setResult("")
     setStatus("")
     setRequestId(null)
+    setContract(null)
+    setContractUnavailable(false)
     try {
       const url = new URL(path, window.location.origin)
       // The lab is a real HTTP client, but never an arbitrary cross-site proxy.
@@ -62,6 +68,25 @@ export function LiveApiPlayground() {
         setResult(JSON.stringify(JSON.parse(content), null, 2))
       } catch {
         setResult(content)
+      }
+      try {
+        const [validator, specification] = await Promise.all([
+          import("../../../shared/api-contract"),
+          fetch("/openapi.json", { cache: "no-cache" }),
+        ])
+        if (!specification.ok) throw new Error("OpenAPI unavailable")
+        setContract(
+          validator.validateApiContract(await specification.json(), {
+            method,
+            path: url.pathname,
+            status: response.status,
+            contentType: response.headers.get("Content-Type"),
+            requestId: response.headers.get("X-Request-ID"),
+            bodyText: content,
+          }),
+        )
+      } catch {
+        setContractUnavailable(true)
       }
     } catch (e) {
       setStatus("Request failed")
@@ -128,6 +153,7 @@ export function LiveApiPlayground() {
           {result || tr("Response will appear here.")}
         </pre>
       </Card>
+      <ContractResult report={contract} unavailable={contractUnavailable} />
     </div>
   )
 }

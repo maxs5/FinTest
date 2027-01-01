@@ -1,5 +1,26 @@
 // Presentation strings only; API values and user content remain unchanged.
 export const ruUi: Record<string, string> = {
+  "Contract passed": "Контракт соблюдён",
+  "Contract failed": "Контракт нарушен",
+  "Contract partly checked": "Контракт проверен частично",
+  "Contract not checked": "Контракт не проверен",
+  "OpenAPI contract check": "Проверка контракта OpenAPI",
+  "Operation is not documented.": "Операция не описана в контракте.",
+  "HTTP status is not documented.": "HTTP-код не описан в контракте.",
+  "Response body schema is not documented; status alone is not a pass.":
+    "Схема тела не описана; один HTTP-код не означает успешную проверку.",
+  "Response content type differs from the contract.":
+    "Тип содержимого ответа отличается от контракта.",
+  "Response exceeds the local validation limit.":
+    "Ответ превышает лимит локальной проверки.",
+  "Response is not valid JSON.": "Ответ не является корректным JSON.",
+  "Body does not match the JSON Schema.": "Тело не соответствует JSON Schema.",
+  "Contract schema could not be compiled or loaded.":
+    "Не удалось загрузить или скомпилировать схему контракта.",
+  "A documented error response can pass its contract. This is not a business-logic or release verdict.":
+    "Документированный ответ с ошибкой может соответствовать контракту. Это не проверка бизнес-логики или готовности релиза.",
+  "Download contract report": "Скачать отчёт о контракте",
+
   "Baseline release (optional)": "Базовый релиз (необязательно)",
   "Baseline release": "Базовый релиз",
   "Regression comparison": "Сравнение регрессии",

@@ -33,7 +33,8 @@
     "test:custom-automation": "node --experimental-transform-types --test tests/custom-automation.test.mjs",
     "qa:custom:ui": "node --experimental-transform-types scripts/custom-plan-ui.mjs",
     "test:blind": "node --experimental-transform-types --test tests/blind-candidate.test.mjs",
-    "test:standards": "node --experimental-transform-types --test tests/code-size.test.mjs tests/i18n.test.mjs && pnpm test:design",
+    "test:contract": "node --experimental-transform-types --test tests/api-contract.test.mjs",
+    "test:standards": "node --experimental-transform-types --test tests/code-size.test.mjs tests/i18n.test.mjs && pnpm test:design && pnpm test:contract",
     "test:runtime": "node --test tests/emitted-runtime.test.mjs",
     "lab:kafka": "node --experimental-transform-types scripts/kafka-lab.mjs",
     "test:kafka-guard": "node --experimental-transform-types --test tests/kafka-guard.test.mjs",
@@ -44,6 +45,8 @@
   "dependencies": {
     "@modelcontextprotocol/sdk": "1.32.3",
     "@neondatabase/serverless": "1.1.0",
+    "ajv": "8.21.0",
+    "ajv-formats": "3.0.1",
     "express": "5.2.1",
     "lucide-react": "^1.52.0",
     "react": "^19.0.0",
